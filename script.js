@@ -7,9 +7,9 @@
 
 /* ---------------------- SETTINGS ---------------------- */
 const CFG = {
-    SUPABASE_URL: "https://wtnxnwhnlxktltdrdclv.supabase.co",
+  SUPABASE_URL: "https://wtnxnwhnlxktltdrdclv.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_bfp1cfe7e8mxWbc-5yIjmg_j51W0SoI",
-  PAYSTACK_PUBLIC_KEY: "pk_test_YOUR-PAYSTACK-PUBLIC-KEY",
+  PAYSTACK_PUBLIC_KEY: "pk_test_7837f75b1ce6f4370c8c4e47c1c3c440ae87d2e1",
 
   CONTACT: { phone: "+233 53 198 0487", whatsapp: "233531980487", email: "4260genius@gmail.com" },
   REGIONS: ["Greater Accra", "Eastern"],
