@@ -1,0 +1,663 @@
+/* ==========================================================
+   WeldConnect - script.js  (the whole site's logic)
+   ----------------------------------------------------------
+   1) FILL IN the three YOUR-... values in SETTINGS below.
+   2) Never put your Paystack SECRET key here (public key only).
+   ========================================================== */
+
+/* ---------------------- SETTINGS ---------------------- */
+const CFG = {
+    SUPABASE_URL: "https://wtnxnwhnlxktltdrdclv.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_bfp1cfe7e8mxWbc-5yIjmg_j51W0SoI",
+  PAYSTACK_PUBLIC_KEY: "pk_test_YOUR-PAYSTACK-PUBLIC-KEY",
+
+  CONTACT: { phone: "+233 53 198 0487", whatsapp: "233531980487", email: "4260genius@gmail.com" },
+  REGIONS: ["Greater Accra", "Eastern"],
+  SERVICES: ["Gates & fences", "Structural steel", "Metal fabrication", "Repairs & maintenance", "Pipe welding", "Custom / artistic work"]
+};
+/* ------------------------------------------------------ */
+
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+
+/* ===================== HELPERS ===================== */
+const $ = id => document.getElementById(id);
+
+function isConfigured() {
+  return !CFG.SUPABASE_URL.includes("YOUR-PROJECT") && !CFG.SUPABASE_ANON_KEY.includes("YOUR-SUPABASE");
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function money(n) {
+  return "GH₵ " + Number(n || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fillOptions(select, list, firstLabel) {
+  if (!select) return;
+  select.innerHTML = (firstLabel ? `<option value="">${esc(firstLabel)}</option>` : "") +
+    list.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+}
+function waLink(phone, text) {
+  let d = String(phone || "").replace(/\D/g, "");
+  if (d.startsWith("0")) d = "233" + d.slice(1);
+  return `https://wa.me/${d}` + (text ? `?text=${encodeURIComponent(text)}` : "");
+}
+function toast(msg, type = "ok") {
+  const t = document.createElement("div");
+  t.className = "toast " + type;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4500);
+}
+async function getUser() {
+  const { data } = await sb.auth.getSession();
+  return data.session ? data.session.user : null;
+}
+async function getMyProfile() {
+  const user = await getUser();
+  if (!user) return null;
+  const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  return data;
+}
+async function updateAuthLink() {
+  const link = $("authLink");
+  if (!link || !isConfigured()) return;
+  const user = await getUser();
+  link.textContent = user ? "Dashboard" : "Log in";
+  link.href = user ? "#/dashboard" : "#/login";
+}
+
+/* ===================== ROUTER ===================== */
+// Pages: #/  (home)   #/login   #/signup/client   #/signup/welder   #/dashboard   #/admin
+let pendingScroll = null;
+
+function currentRoute() {
+  const parts = location.hash.replace(/^#\/?/, "").split("/");
+  return { name: parts[0] || "home", arg: parts[1] || "" };
+}
+function showView(name) {
+  ["home", "auth", "dashboard", "admin"].forEach(v => { $("view-" + v).hidden = v !== name; });
+}
+async function route() {
+  const { name, arg } = currentRoute();
+  $("navLinks").classList.remove("open");
+  if (name === "login" || name === "signup") {
+    showView("auth"); window.scrollTo(0, 0); await enterAuth(name, arg);
+  } else if (name === "dashboard") {
+    showView("dashboard"); window.scrollTo(0, 0); await initDashboard();
+  } else if (name === "admin") {
+    showView("admin"); window.scrollTo(0, 0); await initAdmin();
+  } else {
+    showView("home");
+    if (pendingScroll) {
+      const id = pendingScroll; pendingScroll = null;
+      setTimeout(() => { const el = $(id); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 60);
+    } else window.scrollTo(0, 0);
+  }
+}
+
+/* ===================== HOME ===================== */
+async function loadWelders() {
+  const list = $("welderList");
+  if (!isConfigured()) {
+    list.innerHTML = '<p class="muted">Welder listings will appear here once the site is connected to its database.</p>';
+    return;
+  }
+  let q = sb.from("public_welders").select("*").order("full_name");
+  if ($("dirRegion").value) q = q.eq("region", $("dirRegion").value);
+  if ($("dirService").value) q = q.contains("skills", [$("dirService").value]);
+  const { data, error } = await q;
+  if (error) { list.innerHTML = '<p class="muted">Could not load welders right now. Please try again later.</p>'; return; }
+  if (!data.length) { list.innerHTML = '<p class="muted">No verified welders match this filter yet. New welders are joining soon.</p>'; return; }
+  list.innerHTML = data.map(w => `
+    <article class="card welder">
+      <span class="badge b-paid">✓ Verified</span>
+      <h3>${esc(w.full_name)}</h3>
+      <p class="muted">📍 ${esc(w.town ? w.town + ", " : "")}${esc(w.region || "")}${w.experience_years ? " · " + esc(w.experience_years) + " yrs experience" : ""}</p>
+      <div class="chips">${(w.skills || []).map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div>
+      ${w.bio ? `<p>${esc(w.bio)}</p>` : ""}
+      <a class="btn btn-ghost sm" href="#/signup/client">Post a job</a>
+    </article>`).join("");
+}
+
+function setupHome() {
+  $("year").textContent = new Date().getFullYear();
+  fillOptions($("searchRegion"), CFG.REGIONS, "Any region");
+  fillOptions($("searchService"), CFG.SERVICES, "Any service");
+  fillOptions($("dirRegion"), CFG.REGIONS, "All regions");
+  fillOptions($("dirService"), CFG.SERVICES, "All services");
+
+  $("phoneLink").href = "tel:" + CFG.CONTACT.phone.replace(/\s/g, "");
+  $("phoneLink").textContent = CFG.CONTACT.phone;
+  $("waLink").href = "https://wa.me/" + CFG.CONTACT.whatsapp;
+  $("emailLink").href = "mailto:" + CFG.CONTACT.email;
+  $("emailLink").textContent = CFG.CONTACT.email;
+
+  $("dirRegion").addEventListener("change", loadWelders);
+  $("dirService").addEventListener("change", loadWelders);
+  $("searchBtn").addEventListener("click", () => {
+    $("dirRegion").value = $("searchRegion").value;
+    $("dirService").value = $("searchService").value;
+    loadWelders();
+    $("welders").scrollIntoView({ behavior: "smooth" });
+  });
+  loadWelders();
+
+  const form = $("contactForm"), msg = $("formMsg");
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!isConfigured()) { toast("Site is not connected to its database yet.", "warn"); return; }
+    const fd = Object.fromEntries(new FormData(form));
+    const btn = form.querySelector("button[type=submit]");
+    btn.disabled = true;
+    const { error } = await sb.from("requests").insert({
+      name: fd.name.trim(), contact: fd.contact.trim(), role: fd.role, message: (fd.message || "").trim()
+    });
+    btn.disabled = false;
+    if (error) { toast("Could not send your message. Please try again or call us.", "err"); return; }
+    msg.style.display = "block";
+    form.reset();
+    setTimeout(() => { msg.style.display = "none"; }, 6000);
+  });
+}
+
+/* ===================== LOGIN / SIGN UP ===================== */
+function showAuthMsg(text, type) {
+  const m = $("authMsg");
+  m.textContent = text;
+  m.className = "form-msg " + (type || "");
+  m.style.display = "block";
+}
+function setAuthMode(mode) {
+  const signup = mode === "signup";
+  $("loginForm").hidden = signup;
+  $("signupForm").hidden = !signup;
+  $("tabLogin").classList.toggle("active", !signup);
+  $("tabSignup").classList.toggle("active", signup);
+  $("authMsg").style.display = "none";
+}
+function syncRole() { $("welderFields").hidden = $("roleSelect").value !== "welder"; }
+
+async function enterAuth(name, arg) {
+  if (arg === "welder" || arg === "client") $("roleSelect").value = arg;
+  syncRole();
+  setAuthMode(name === "signup" ? "signup" : "login");
+  if (!isConfigured()) { showAuthMsg("This site is not connected to its database yet. Fill in the settings at the top of script.js.", "err"); return; }
+  if (await getUser()) location.hash = "#/dashboard";
+}
+
+function setupAuth() {
+  fillOptions($("regionSelect"), CFG.REGIONS, "Select region");
+  $("skillChecks").innerHTML = CFG.SERVICES.map(s =>
+    `<label><input type="checkbox" name="skills" value="${esc(s)}"> ${esc(s)}</label>`).join("");
+
+  $("tabLogin").addEventListener("click", () => setAuthMode("login"));
+  $("tabSignup").addEventListener("click", () => setAuthMode("signup"));
+  $("roleSelect").addEventListener("change", syncRole);
+
+  $("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!isConfigured()) return showAuthMsg("Site is not connected to its database yet.", "err");
+    const fd = Object.fromEntries(new FormData($("loginForm")));
+    const btn = $("loginForm").querySelector("button[type=submit]");
+    btn.disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email: fd.email.trim(), password: fd.password });
+    btn.disabled = false;
+    if (error) return showAuthMsg(error.message, "err");
+    location.hash = "#/dashboard";
+  });
+
+  $("forgotLink").addEventListener("click", async e => {
+    e.preventDefault();
+    const email = $("loginForm").email.value.trim();
+    if (!email) return showAuthMsg('Type your email above first, then tap "Forgot password?".', "err");
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split("#")[0] + "#/dashboard" });
+    showAuthMsg(error ? error.message : "Check your email for a password reset link.", error ? "err" : "ok");
+  });
+
+  $("signupForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!isConfigured()) return showAuthMsg("Site is not connected to its database yet.", "err");
+    const fd = new FormData($("signupForm"));
+    const role = fd.get("role");
+    const skills = fd.getAll("skills");
+    if (role === "welder" && !skills.length) return showAuthMsg("Please choose at least one skill.", "err");
+
+    const btn = $("signupForm").querySelector("button[type=submit]");
+    btn.disabled = true;
+    const { data, error } = await sb.auth.signUp({
+      email: String(fd.get("email")).trim(),
+      password: fd.get("password"),
+      options: {
+        data: {
+          role,
+          full_name: String(fd.get("full_name")).trim(),
+          phone: String(fd.get("phone")).trim(),
+          region: fd.get("region"),
+          town: String(fd.get("town")).trim(),
+          skills,
+          experience_years: fd.get("experience_years") || "",
+          bio: String(fd.get("bio") || "").trim()
+        }
+      }
+    });
+    btn.disabled = false;
+    if (error) return showAuthMsg(error.message, "err");
+    if (data.session) location.hash = "#/dashboard";
+    else { setAuthMode("login"); showAuthMsg("Account created! Check your email to confirm your address, then log in.", "ok"); }
+  });
+}
+
+/* ===================== DASHBOARD (clients + welders) ===================== */
+const dashApp = $("dashApp");
+let me = null, profile = null, wp = null;
+const jobsById = new Map();
+
+const STATUS = {
+  open: "Open", assigned: "Awaiting payment", paid: "Paid", completed: "Completed", cancelled: "Cancelled",
+  pending: "Pending", accepted: "Accepted", rejected: "Not selected"
+};
+const badge = s => `<span class="badge b-${esc(s)}">${esc(STATUS[s] || s)}</span>`;
+const notice = t => `<div class="banner">${t}</div>`;
+const regionOptions = sel => CFG.REGIONS.map(r => `<option ${r === sel ? "selected" : ""}>${esc(r)}</option>`).join("");
+const serviceOptions = sel => CFG.SERVICES.map(s => `<option ${s === sel ? "selected" : ""}>${esc(s)}</option>`).join("");
+const extraOf = el => el.closest("article").querySelector(".extra");
+
+async function initDashboard() {
+  wp = null;
+  if (!isConfigured()) { dashApp.innerHTML = notice("This site is not connected to its database yet. Fill in the settings at the top of script.js."); return; }
+  me = await getUser();
+  if (!me) { location.hash = "#/login"; return; }
+  profile = await getMyProfile();
+  if (!profile) { dashApp.innerHTML = notice("We could not find your profile. Please log out and sign up again."); return; }
+  if (profile.role === "welder") {
+    const { data } = await sb.from("welder_profiles").select("*").eq("id", me.id).maybeSingle();
+    wp = data || { verified: false, skills: [] };
+  }
+  await renderDash();
+}
+
+async function renderDash() {
+  const roleLine = { client: "Client account", welder: "Welder account", admin: "Administrator" }[profile.role];
+  const head = `
+    <div class="dash-head">
+      <div><h1>Hello, ${esc((profile.full_name || "there").split(" ")[0])} 👋</h1><p class="muted">${roleLine}</p></div>
+      <button class="btn btn-ghost sm" data-action="logout">Log out</button>
+    </div>`;
+  let body;
+  if (profile.role === "admin") {
+    body = `<section class="card panel"><h2>Admin</h2><p class="muted">Verify welders, read messages and track payments.</p><a class="btn btn-primary" href="#/admin">Open admin panel</a></section>`;
+  } else if (profile.role === "client") body = await clientView();
+  else body = await welderView();
+  dashApp.innerHTML = head + body + profileView();
+}
+
+async function clientView() {
+  const { data: jobs, error } = await sb.from("jobs").select("*").eq("client_id", me.id).order("created_at", { ascending: false });
+  if (error) return notice("Could not load your jobs: " + esc(error.message));
+  jobsById.clear(); jobs.forEach(j => jobsById.set(j.id, j));
+
+  const form = `
+    <section class="card panel">
+      <h2>Post a job</h2>
+      <form data-form="post-job" class="form-grid">
+        <label class="full">Job title <input name="title" required maxlength="120" placeholder="e.g. Install a 3m sliding gate"></label>
+        <label>Service <select name="service">${serviceOptions()}</select></label>
+        <label>Budget (GH₵) <input name="budget" type="number" min="1" step="0.01" required></label>
+        <label>Region <select name="region">${regionOptions(profile.region)}</select></label>
+        <label>Town / area <input name="town" required maxlength="80" value="${esc(profile.town || "")}"></label>
+        <label class="full">Describe the work <textarea name="description" required maxlength="1500" placeholder="Sizes, materials, timeline, anything the welder should know"></textarea></label>
+        <div class="full"><button class="btn btn-primary" type="submit">Post job</button></div>
+      </form>
+    </section>`;
+
+  const cards = jobs.map(j => {
+    let actions = "";
+    if (j.status === "open") actions = `<button class="btn btn-ghost sm" data-action="view-apps" data-id="${j.id}">View offers</button><button class="btn btn-ghost sm" data-action="cancel-job" data-id="${j.id}">Cancel</button>`;
+    else if (j.status === "assigned") actions = `<button class="btn btn-primary sm" data-action="pay" data-id="${j.id}">Pay ${money(j.agreed_price)}</button><button class="btn btn-ghost sm" data-action="cancel-job" data-id="${j.id}">Cancel</button>`;
+    else if (j.status === "paid") actions = `<button class="btn btn-ghost sm" data-action="contact" data-id="${j.id}">Show welder contact</button><button class="btn btn-primary sm" data-action="complete-job" data-id="${j.id}">Mark completed</button>`;
+    else if (j.status === "completed") actions = `<button class="btn btn-ghost sm" data-action="contact" data-id="${j.id}">Show welder contact</button>`;
+    return `
+      <article class="card job">
+        <div class="row"><h3>${esc(j.title)}</h3>${badge(j.status)}</div>
+        <p class="muted">${esc(j.service)} · ${esc(j.town)}, ${esc(j.region)} · Budget ${money(j.budget)}${j.agreed_price ? " · Agreed " + money(j.agreed_price) : ""}</p>
+        <p>${esc(j.description)}</p>
+        <div class="actions">${actions}</div>
+        <div class="extra"></div>
+      </article>`;
+  }).join("") || '<p class="muted">You have not posted any jobs yet.</p>';
+
+  return form + `<section class="panel"><h2>My jobs</h2><div class="stack">${cards}</div></section>`;
+}
+
+async function welderView() {
+  if (!wp.verified) {
+    return notice("⏳ <strong>Your account is waiting for verification.</strong> WeldConnect will verify you shortly and may call or WhatsApp you on " + esc(profile.phone || "your number") + ". Once verified, you can view and apply for jobs here.");
+  }
+  const [jobsRes, appsRes] = await Promise.all([
+    sb.from("jobs").select("*").eq("status", "open").order("created_at", { ascending: false }),
+    sb.from("applications").select("*, job:jobs(id,title,service,region,town,status,agreed_price)").eq("welder_id", me.id).order("created_at", { ascending: false })
+  ]);
+  const jobs = jobsRes.data || [], apps = appsRes.data || [];
+  const applied = new Set(apps.map(a => a.job_id));
+
+  const jobCards = jobs.map(j => `
+    <article class="card job" data-region="${esc(j.region)}">
+      <div class="row"><h3>${esc(j.title)}</h3><strong>${money(j.budget)}</strong></div>
+      <p class="muted">${esc(j.service)} · ${esc(j.town)}, ${esc(j.region)}</p>
+      <p>${esc(j.description)}</p>
+      <div class="actions">${applied.has(j.id)
+        ? '<span class="badge b-pending">Applied</span>'
+        : `<button class="btn btn-primary sm" data-action="apply-form" data-id="${j.id}" data-budget="${j.budget}">Apply</button>`}</div>
+      <div class="extra"></div>
+    </article>`).join("") || '<p class="muted">No open jobs right now. Check back soon.</p>';
+
+  const appCards = apps.map(a => {
+    const j = a.job;
+    let info = "", actions = "";
+    if (a.status === "accepted" && j) {
+      if (j.status === "assigned") info = '<p class="muted">Waiting for the client to pay. It will show here once they have.</p>';
+      else if (j.status === "paid" || j.status === "completed") {
+        info = '<p class="muted">Payment received. Contact the client to start the job. You will be paid out after the client confirms completion.</p>';
+        actions = `<button class="btn btn-primary sm" data-action="contact" data-id="${j.id}">Show client contact</button>`;
+      }
+    }
+    return `
+      <article class="card job">
+        <div class="row"><h3>${esc(j ? j.title : "Job no longer available")}</h3>${badge(a.status)}</div>
+        <p class="muted">Your price ${money(a.price)}${j ? " · " + esc(j.town) + ", " + esc(j.region) : ""}</p>
+        ${info}<div class="actions">${actions}</div><div class="extra"></div>
+      </article>`;
+  }).join("") || '<p class="muted">You have not applied for any jobs yet.</p>';
+
+  return `
+    <section class="panel">
+      <div class="row"><h2>Open jobs</h2>
+        <select id="jobRegion" aria-label="Filter by region"><option value="">All regions</option>${regionOptions(profile.region)}</select>
+      </div>
+      <div class="stack" id="jobList">${jobCards}</div>
+    </section>
+    <section class="panel"><h2>My applications</h2><div class="stack">${appCards}</div></section>`;
+}
+
+function profileView() {
+  if (profile.role === "admin") return "";
+  const welderBits = profile.role === "welder" ? `
+    <div class="full"><label>Skills</label>
+      <div class="checks">${CFG.SERVICES.map(s => `<label><input type="checkbox" name="skills" value="${esc(s)}" ${(wp.skills || []).includes(s) ? "checked" : ""}> ${esc(s)}</label>`).join("")}</div></div>
+    <label>Years of experience <input name="experience_years" type="number" min="0" max="60" value="${esc(wp.experience_years ?? "")}"></label>
+    <span></span>
+    <label class="full">About you <textarea name="bio" maxlength="600">${esc(wp.bio || "")}</textarea></label>` : "";
+  return `
+    <details class="card panel">
+      <summary><strong>My profile</strong></summary>
+      <form data-form="profile" class="form-grid" style="margin-top:16px">
+        <label>Full name <input name="full_name" required maxlength="100" value="${esc(profile.full_name)}"></label>
+        <label>Phone <input name="phone" required value="${esc(profile.phone)}"></label>
+        <label>Region <select name="region">${regionOptions(profile.region)}</select></label>
+        <label>Town / area <input name="town" required maxlength="80" value="${esc(profile.town)}"></label>
+        ${welderBits}
+        <div class="full"><button class="btn btn-primary" type="submit">Save profile</button></div>
+      </form>
+    </details>`;
+}
+
+/* ---- Payment (Paystack) ---- */
+function payForJob(job) {
+  const ref = "WC-" + job.id.slice(0, 8) + "-" + Date.now();
+  const handler = PaystackPop.setup({
+    key: CFG.PAYSTACK_PUBLIC_KEY,
+    email: me.email,
+    amount: Math.round(Number(job.agreed_price) * 100), // pesewas
+    currency: "GHS",
+    ref,
+    metadata: { job_id: job.id },
+    callback: function (resp) { verifyPayment(resp.reference, job.id); },
+    onClose: function () { toast("Payment window closed.", "warn"); }
+  });
+  handler.openIframe();
+}
+async function verifyPayment(reference, jobId) {
+  toast("Confirming your payment…");
+  const { data, error } = await sb.functions.invoke("verify-payment", { body: { reference, job_id: jobId } });
+  if (error || (data && data.error)) {
+    toast("We could not confirm the payment yet. If you were charged, contact us on " + CFG.CONTACT.phone + " with reference " + reference, "err");
+    return;
+  }
+  toast("Payment confirmed! Contact details are now unlocked.");
+  await renderDash();
+}
+
+/* ---- Dashboard events ---- */
+function setupDashboard() {
+  dashApp.addEventListener("click", async e => {
+    const b = e.target.closest("[data-action]");
+    if (!b) return;
+    const id = b.dataset.id, act = b.dataset.action;
+
+    if (act === "logout") { await sb.auth.signOut(); location.hash = "#/"; updateAuthLink(); return; }
+
+    if (act === "view-apps") {
+      const box = extraOf(b);
+      box.innerHTML = '<p class="muted">Loading offers…</p>';
+      const { data, error } = await sb.rpc("job_applications", { p_job_id: id });
+      if (error) { box.innerHTML = ""; toast(error.message, "err"); return; }
+      box.innerHTML = data.length ? data.map(a => `
+        <div class="offer">
+          <div class="row"><strong>${esc(a.full_name)}</strong><strong>${money(a.price)}</strong></div>
+          <p class="muted">${esc(a.town || "")}, ${esc(a.region || "")} · ${esc(a.experience_years ?? "?")} yrs · ${esc((a.skills || []).join(", "))}</p>
+          ${a.bio ? `<p>${esc(a.bio)}</p>` : ""}
+          ${a.message ? `<p>“${esc(a.message)}”</p>` : ""}
+          <button class="btn btn-primary sm" data-action="accept" data-id="${a.id}">Accept this offer</button>
+        </div>`).join("") : '<p class="muted">No offers yet. Verified welders in your region will respond soon.</p>';
+      return;
+    }
+
+    if (act === "accept") {
+      if (!confirm("Accept this offer? You will then be asked to pay.")) return;
+      const { error } = await sb.rpc("accept_application", { p_app_id: id });
+      if (error) return toast(error.message, "err");
+      toast("Offer accepted. Pay to unlock the welder's contact."); return renderDash();
+    }
+    if (act === "cancel-job") {
+      if (!confirm("Cancel this job?")) return;
+      const { error } = await sb.rpc("cancel_job", { p_job_id: id });
+      if (error) return toast(error.message, "err");
+      return renderDash();
+    }
+    if (act === "complete-job") {
+      if (!confirm("Confirm the work is finished and you are satisfied? This releases payment to the welder.")) return;
+      const { error } = await sb.rpc("complete_job", { p_job_id: id });
+      if (error) return toast(error.message, "err");
+      toast("Job marked completed. Thank you!"); return renderDash();
+    }
+    if (act === "pay") { const job = jobsById.get(id); if (job) payForJob(job); return; }
+
+    if (act === "contact") {
+      const box = extraOf(b);
+      const { data, error } = await sb.rpc("job_contact", { p_job_id: id });
+      if (error) return toast(error.message, "err");
+      const c = data[0];
+      box.innerHTML = c ? `<div class="offer"><strong>${esc(c.role === "welder" ? "Welder" : "Client")}: ${esc(c.full_name)}</strong>
+        <p><a href="tel:${esc(c.phone)}">📞 ${esc(c.phone)}</a> · <a href="${esc(waLink(c.phone, "Hello, this is about our WeldConnect job."))}" target="_blank" rel="noopener">WhatsApp</a></p></div>` : "";
+      return;
+    }
+
+    if (act === "apply-form") {
+      const box = extraOf(b);
+      box.innerHTML = `
+        <form data-form="apply" data-job="${esc(id)}" class="offer form-grid">
+          <label>Your price (GH₵) <input name="price" type="number" min="1" step="0.01" required value="${esc(b.dataset.budget)}"></label>
+          <span></span>
+          <label class="full">Message to the client <textarea name="message" maxlength="600" placeholder="Tell the client why you are the right welder and how soon you can start"></textarea></label>
+          <div class="full"><button class="btn btn-primary sm" type="submit">Send offer</button></div>
+        </form>`;
+      b.hidden = true;
+    }
+  });
+
+  dashApp.addEventListener("change", e => {
+    if (e.target.id === "jobRegion") {
+      document.querySelectorAll("#jobList .job").forEach(card => {
+        card.hidden = e.target.value && card.dataset.region !== e.target.value;
+      });
+    }
+  });
+
+  dashApp.addEventListener("submit", async e => {
+    const f = e.target.closest("[data-form]");
+    if (!f) return;
+    e.preventDefault();
+    const kind = f.dataset.form;
+    const fd = new FormData(f);
+    const btn = f.querySelector("button[type=submit]");
+    btn.disabled = true;
+    try {
+      if (kind === "post-job") {
+        const budget = Number(fd.get("budget"));
+        if (!(budget > 0)) throw new Error("Enter a valid budget.");
+        const { error } = await sb.from("jobs").insert({
+          client_id: me.id, title: fd.get("title").trim(), description: fd.get("description").trim(),
+          service: fd.get("service"), region: fd.get("region"), town: fd.get("town").trim(), budget
+        });
+        if (error) throw error;
+        toast("Job posted! Verified welders can now send you offers.");
+      }
+      if (kind === "apply") {
+        const price = Number(fd.get("price"));
+        if (!(price > 0)) throw new Error("Enter a valid price.");
+        const { error } = await sb.from("applications").insert({
+          job_id: f.dataset.job, welder_id: me.id, price, message: (fd.get("message") || "").trim()
+        });
+        if (error) throw new Error(error.code === "23505" ? "You already applied for this job." : error.message);
+        toast("Offer sent!");
+      }
+      if (kind === "profile") {
+        const { error } = await sb.from("profiles").update({
+          full_name: fd.get("full_name").trim(), phone: fd.get("phone").trim(), region: fd.get("region"), town: fd.get("town").trim()
+        }).eq("id", me.id);
+        if (error) throw error;
+        if (profile.role === "welder") {
+          const skills = fd.getAll("skills");
+          if (!skills.length) throw new Error("Choose at least one skill.");
+          const exp = fd.get("experience_years");
+          const { error: e2 } = await sb.from("welder_profiles").update({
+            skills, experience_years: exp === "" ? null : Number(exp), bio: (fd.get("bio") || "").trim()
+          }).eq("id", me.id);
+          if (e2) throw e2;
+        }
+        toast("Profile saved.");
+        profile = await getMyProfile();
+        if (profile.role === "welder") { const { data } = await sb.from("welder_profiles").select("*").eq("id", me.id).maybeSingle(); wp = data; }
+      }
+      await renderDash();
+    } catch (err) {
+      toast(err.message || "Something went wrong.", "err");
+      btn.disabled = false;
+    }
+  });
+}
+
+/* ===================== ADMIN ===================== */
+const adminApp = $("adminApp");
+
+async function initAdmin() {
+  if (!isConfigured()) { adminApp.innerHTML = notice("Fill in the settings at the top of script.js first."); return; }
+  const user = await getUser();
+  if (!user) { location.hash = "#/login"; return; }
+  const p = await getMyProfile();
+  if (!p || p.role !== "admin") { adminApp.innerHTML = notice("This page is for WeldConnect administrators only."); return; }
+  await renderAdmin();
+}
+
+async function renderAdmin() {
+  const [wRes, rRes, pRes] = await Promise.all([
+    sb.from("welder_profiles").select("*, profiles(full_name, phone, region, town)").order("created_at", { ascending: false }),
+    sb.from("requests").select("*").order("created_at", { ascending: false }).limit(50),
+    sb.from("payments").select("*, job:jobs(title, status), welder:profiles!payments_welder_id_fkey(full_name, phone)").order("created_at", { ascending: false }).limit(100)
+  ]);
+  const welders = wRes.data || [], requests = rRes.data || [], payments = pRes.data || [];
+  const pending = welders.filter(w => !w.verified), verified = welders.filter(w => w.verified);
+
+  const welderCard = w => {
+    const p = w.profiles || {};
+    return `
+      <article class="card job">
+        <div class="row"><h3>${esc(p.full_name)}</h3><span class="badge ${w.verified ? "b-paid" : "b-assigned"}">${w.verified ? "Verified" : "Pending"}</span></div>
+        <p class="muted">${esc(p.town)}, ${esc(p.region)} · ${esc(w.experience_years ?? "?")} yrs · ${esc((w.skills || []).join(", "))}</p>
+        ${w.bio ? `<p>${esc(w.bio)}</p>` : ""}
+        <p><a href="tel:${esc(p.phone)}">📞 ${esc(p.phone)}</a> · <a href="${esc(waLink(p.phone, "Hello, this is WeldConnect about your welder account."))}" target="_blank" rel="noopener">WhatsApp</a></p>
+        <div class="actions"><button class="btn ${w.verified ? "btn-ghost" : "btn-primary"} sm" data-id="${w.id}" data-verify="${!w.verified}">${w.verified ? "Revoke verification" : "Verify welder"}</button></div>
+      </article>`;
+  };
+
+  const totalPaid = payments.reduce((s, p) => s + Number(p.amount), 0);
+  const totalFees = payments.reduce((s, p) => s + Number(p.commission), 0);
+
+  adminApp.innerHTML = `
+    <div class="dash-head"><div><h1>Admin panel</h1><p class="muted">Signed in as administrator</p></div>
+      <a class="btn btn-ghost sm" href="#/dashboard">Back to dashboard</a></div>
+
+    <section class="panel"><h2>Welders waiting for verification (${pending.length})</h2>
+      <div class="stack">${pending.map(welderCard).join("") || '<p class="muted">Nobody is waiting.</p>'}</div></section>
+
+    <section class="panel"><h2>Verified welders (${verified.length})</h2>
+      <div class="stack">${verified.map(welderCard).join("") || '<p class="muted">No verified welders yet.</p>'}</div></section>
+
+    <section class="panel"><h2>Payments</h2>
+      <p class="muted">Total received ${money(totalPaid)} · Your fees ${money(totalFees)}</p>
+      <div class="stack">${payments.map(p => {
+        const owed = Number(p.amount) - Number(p.commission);
+        const w = p.welder || {};
+        return `<article class="card job">
+          <div class="row"><h3>${esc(p.job ? p.job.title : "Job")}</h3><strong>${money(p.amount)}</strong></div>
+          <p class="muted">Ref ${esc(p.reference)} · ${new Date(p.created_at).toLocaleString("en-GB")} · Job ${esc(p.job ? p.job.status : "")}</p>
+          <p>Pay out <strong>${money(owed)}</strong> to ${esc(w.full_name)} (<a href="tel:${esc(w.phone)}">${esc(w.phone)}</a>) after the client confirms completion. Fee kept: ${money(p.commission)}.</p>
+        </article>`;
+      }).join("") || '<p class="muted">No payments yet.</p>'}</div></section>
+
+    <section class="panel"><h2>Messages from the website</h2>
+      <div class="stack">${requests.map(r => `
+        <article class="card job">
+          <div class="row"><h3>${esc(r.name)}</h3><span class="muted">${new Date(r.created_at).toLocaleString("en-GB")}</span></div>
+          <p class="muted">${esc(r.role)} · ${esc(r.contact)}</p>
+          <p>${esc(r.message)}</p>
+        </article>`).join("") || '<p class="muted">No messages yet.</p>'}</div></section>`;
+}
+
+function setupAdmin() {
+  adminApp.addEventListener("click", async e => {
+    const b = e.target.closest("[data-verify]");
+    if (!b) return;
+    const verify = b.dataset.verify === "true";
+    if (!confirm(verify ? "Verify this welder? They will be able to see and apply for jobs and appear on the website." : "Revoke this welder's verification?")) return;
+    const { error } = await sb.rpc("set_welder_verified", { p_id: b.dataset.id, p_verified: verify });
+    if (error) return toast(error.message, "err");
+    toast(verify ? "Welder verified." : "Verification revoked.");
+    renderAdmin();
+  });
+}
+
+/* ===================== START ===================== */
+document.addEventListener("DOMContentLoaded", () => {
+  // Header: mobile menu + smooth-scroll links
+  $("menuBtn").addEventListener("click", () => $("navLinks").classList.toggle("open"));
+  document.addEventListener("click", e => {
+    const a = e.target.closest("[data-scroll]");
+    if (!a) return;
+    e.preventDefault();
+    $("navLinks").classList.remove("open");
+    const id = a.dataset.scroll;
+    if (currentRoute().name === "home") { const el = $(id); if (el) el.scrollIntoView({ behavior: "smooth" }); }
+    else { pendingScroll = id; location.hash = "#/"; }
+  });
+
+  setupHome();
+  setupAuth();
+  setupDashboard();
+  setupAdmin();
+
+  window.addEventListener("hashchange", route);
+  if (isConfigured()) sb.auth.onAuthStateChange(() => updateAuthLink());
+  updateAuthLink();
+  route();
+});
