@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeldConnect | Find Skilled Welders in Accra &amp; Eastern Region</title>
+<meta name="description" content="WeldConnect connects clients in Greater Accra and the Eastern Region with verified welders for gates, fabrication, repairs and construction projects.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="container nav">
+    <a href="#/" class="logo">Weld<span>Connect</span></a>
+    <button class="menu-btn" id="menuBtn" aria-label="Toggle menu">☰</button>
+    <ul id="navLinks">
+      <li><a href="#/" data-scroll="services">Services</a></li>
+      <li><a href="#/" data-scroll="how">How it works</a></li>
+      <li><a href="#/" data-scroll="welders">Welders</a></li>
+      <li><a href="#/" data-scroll="contact">Contact</a></li>
+      <li><a href="#/login" id="authLink">Log in</a></li>
+      <li><a href="#/signup/client" class="btn btn-primary" style="padding:9px 20px">Post a job</a></li>
+    </ul>
+  </div>
+</header>
+
+<!-- ======================= HOME ======================= -->
+<div id="view-home" class="view">
+  <section class="hero">
+    <div class="container">
+      <span class="eyebrow">Greater Accra &amp; Eastern Region</span>
+      <h1>Find a <em>verified welder</em> for your job, fast.</h1>
+      <p>WeldConnect links clients with welders we have personally verified. Post your job, compare offers, and pay securely with Mobile Money or card.</p>
+      <div class="hero-cta">
+        <a href="#/signup/client" class="btn btn-primary">Post a job</a>
+        <a href="#/signup/welder" class="btn btn-ghost">I'm a welder</a>
+      </div>
+      <form class="search" id="searchForm" onsubmit="return false">
+        <select id="searchRegion" aria-label="Region"></select>
+        <select id="searchService" aria-label="Service type"></select>
+        <button class="btn btn-primary" type="submit" id="searchBtn">Find welders</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="services">
+    <div class="container">
+      <span class="eyebrow">Services</span>
+      <h2>Whatever you need joined, built or fixed</h2>
+      <p class="lead">From a simple gate repair to full structural projects, find welders with the right skills.</p>
+      <div class="grid grid-3">
+        <div class="card"><div class="icon">🚪</div><h3>Gates &amp; Fences</h3><p>Custom designs, installation and repairs for homes and businesses.</p></div>
+        <div class="card"><div class="icon">🏗️</div><h3>Structural Steel</h3><p>Frames, trusses, roofing supports and heavy-duty construction welding.</p></div>
+        <div class="card"><div class="icon">🛠️</div><h3>Metal Fabrication</h3><p>Tables, shelves, racks, stands and built-to-order metal products.</p></div>
+        <div class="card"><div class="icon">🔧</div><h3>Repairs &amp; Maintenance</h3><p>Machinery, vehicles, tools and equipment fixed quickly on site or in-shop.</p></div>
+        <div class="card"><div class="icon">🧪</div><h3>Pipe Welding</h3><p>Pipelines, tanks and industrial piping by experienced pipe welders.</p></div>
+        <div class="card"><div class="icon">🎨</div><h3>Custom &amp; Artistic</h3><p>Sculptures, decorative railings and one-of-a-kind metalwork.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="alt">
+    <div class="container">
+      <span class="eyebrow">How it works</span>
+      <h2>From idea to finished job in five steps</h2>
+      <div class="grid grid-3">
+        <div class="card"><div class="step-num">1</div><h3>Post your job</h3><p>Create a free account, describe the work, and set your budget and location.</p></div>
+        <div class="card"><div class="step-num">2</div><h3>Get offers</h3><p>Verified welders in your region send you their price and a message.</p></div>
+        <div class="card"><div class="step-num">3</div><h3>Choose a welder</h3><p>Compare skills, experience and price, then accept the offer you like.</p></div>
+        <div class="card"><div class="step-num">4</div><h3>Pay securely</h3><p>Pay through Paystack with Mobile Money or card. Contact details unlock after payment.</p></div>
+        <div class="card"><div class="step-num">5</div><h3>Get it done</h3><p>The welder does the work. Confirm completion and we release payment to the welder.</p></div>
+        <div class="card"><div class="step-num">✓</div><h3>Always protected</h3><p>Every welder is checked by WeldConnect before they can see or apply for jobs.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="welders">
+    <div class="container">
+      <span class="eyebrow">Verified welders</span>
+      <h2>Meet welders near you</h2>
+      <p class="lead">Every welder listed here has been verified by WeldConnect. Post a job to get offers from them.</p>
+      <div class="filters">
+        <select id="dirRegion" aria-label="Filter by region"></select>
+        <select id="dirService" aria-label="Filter by service"></select>
+      </div>
+      <div class="grid grid-3" id="welderList"><p class="muted">Loading welders…</p></div>
+    </div>
+  </section>
+
+  <section id="join" class="alt">
+    <div class="container">
+      <span class="eyebrow">Join WeldConnect</span>
+      <h2>Two sides, one connected community</h2>
+      <div class="split">
+        <div class="card">
+          <h3>For clients</h3>
+          <ul>
+            <li>Post jobs in minutes, free</li>
+            <li>Receive offers from verified welders</li>
+            <li>Pay securely with Mobile Money or card</li>
+          </ul>
+          <a href="#/signup/client" class="btn btn-primary">Create client account</a>
+        </div>
+        <div class="card">
+          <h3>For welders</h3>
+          <ul>
+            <li>Create a profile that showcases your skills</li>
+            <li>Once verified, apply for jobs in your region</li>
+            <li>Get paid through WeldConnect after the job is done</li>
+          </ul>
+          <a href="#/signup/welder" class="btn btn-ghost">Join as a welder</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="container contact-wrap">
+      <div>
+        <span class="eyebrow">Get in touch</span>
+        <h2>Questions? Talk to us</h2>
+        <p class="lead">Send a message and we'll get back to you, or reach us directly.</p>
+        <ul class="contact-list">
+          <li><strong>Phone:</strong> <a id="phoneLink" href="tel:+233531980487">+233 53 198 0487</a></li>
+          <li><strong>WhatsApp:</strong> <a id="waLink" href="https://wa.me/233531980487">Chat with us</a></li>
+          <li><strong>Email:</strong> <a id="emailLink" href="mailto:4260genius@gmail.com">4260genius@gmail.com</a></li>
+          <li><strong>Areas:</strong> Greater Accra &amp; Eastern Region, Ghana</li>
+        </ul>
+      </div>
+      <form id="contactForm">
+        <label>Full name <input type="text" name="name" required maxlength="100" placeholder="Your name"></label>
+        <label>Phone or email <input type="text" name="contact" required maxlength="120" placeholder="How should we reach you?"></label>
+        <label>I am a…
+          <select name="role">
+            <option>Client looking for a welder</option>
+            <option>Welder wanting to join</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>Message <textarea name="message" maxlength="1500" placeholder="How can we help?"></textarea></label>
+        <button class="btn btn-primary" type="submit">Send message</button>
+        <div class="form-msg" id="formMsg">Thanks! We've received your message and will be in touch soon.</div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= LOGIN / SIGN UP ======================= -->
+<div id="view-auth" class="view page" hidden>
+  <div class="narrow">
+    <div class="tabs">
+      <button type="button" id="tabLogin" class="active">Log in</button>
+      <button type="button" id="tabSignup">Sign up</button>
+    </div>
+
+    <form id="loginForm">
+      <h2>Welcome back</h2>
+      <label>Email <input type="email" name="email" required autocomplete="email"></label>
+      <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+      <button class="btn btn-primary" type="submit">Log in</button>
+      <a href="#" id="forgotLink" class="muted small">Forgot password?</a>
+    </form>
+
+    <form id="signupForm" hidden>
+      <h2>Create your account</h2>
+      <label>I am a…
+        <select name="role" id="roleSelect">
+          <option value="client">Client (I need a welder)</option>
+          <option value="welder">Welder (I want jobs)</option>
+        </select>
+      </label>
+      <div class="form-grid">
+        <label>Full name <input type="text" name="full_name" required maxlength="100"></label>
+        <label>Phone (Mobile Money number) <input type="tel" name="phone" required placeholder="0531980487" pattern="[0-9+ ]{9,15}"></label>
+        <label>Region <select name="region" id="regionSelect" required></select></label>
+        <label>Town / area <input type="text" name="town" required maxlength="80" placeholder="e.g. Madina, Koforidua"></label>
+      </div>
+
+      <div id="welderFields" hidden>
+        <label>Your skills (choose all that apply)</label>
+        <div class="checks" id="skillChecks"></div>
+        <div class="form-grid" style="margin-top:14px">
+          <label>Years of experience <input type="number" name="experience_years" min="0" max="60"></label>
+          <span></span>
+          <label class="full">About you and your work <textarea name="bio" maxlength="600" placeholder="Tell clients about your experience and the kind of work you do"></textarea></label>
+        </div>
+        <p class="muted small">After signing up, WeldConnect will verify you before you can view and apply for jobs. We may call or WhatsApp you.</p>
+      </div>
+
+      <label>Email <input type="email" name="email" required autocomplete="email"></label>
+      <label>Password (at least 8 characters) <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <button class="btn btn-primary" type="submit">Create account</button>
+    </form>
+
+    <div class="form-msg" id="authMsg"></div>
+  </div>
+</div>
+
+<!-- ======================= DASHBOARD ======================= -->
+<div id="view-dashboard" class="view page" hidden>
+  <div class="container" id="dashApp"><p class="muted">Loading…</p></div>
+</div>
+
+<!-- ======================= ADMIN ======================= -->
+<div id="view-admin" class="view page" hidden>
+  <div class="container" id="adminApp"><p class="muted">Loading…</p></div>
+</div>
+
+<footer>
+  <div class="container foot">
+    <div>© <span id="year"></span> WeldConnect. All rights reserved.</div>
+    <div>Greater Accra &amp; Eastern Region · +233 53 198 0487</div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://js.paystack.co/v1/inline.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
