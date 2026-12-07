@@ -419,8 +419,14 @@ function payForJob(job) {
 async function verifyPayment(reference, jobId) {
   toast("Confirming your payment…");
   const { data, error } = await sb.functions.invoke("verify-payment", { body: { reference, job_id: jobId } });
-  if (error || (data && data.error)) {
-    toast("We could not confirm the payment yet. If you were charged, contact us on " + CFG.CONTACT.phone + " with reference " + reference, "err");
+  let detail = "";
+  if (error) {
+    try { const j = await error.context.json(); detail = j.error || j.message || ""; }
+    catch (e) { detail = error.message || "unknown error"; }
+  } else if (data && data.error) detail = data.error;
+  if (detail) {
+    console.error("verify-payment failed:", detail);
+    toast("Payment not confirmed: " + detail + " (ref " + reference + "). Call " + CFG.CONTACT.phone + " if you were charged.", "err");
     return;
   }
   toast("Payment confirmed! Contact details are now unlocked.");
