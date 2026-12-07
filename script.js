@@ -418,7 +418,7 @@ function payForJob(job) {
 }
 async function verifyPayment(reference, jobId) {
   toast("Confirming your payment…");
-  const { data, error } = await sb.functions.invoke("verify-payment", { body: { reference, job_id: jobId } });
+  const { data, error } = await sb.functions.invoke("verify-payments", { body: { reference, job_id: jobId } });
   let detail = "";
   if (error) {
     try { const j = await error.context.json(); detail = j.error || j.message || ""; }
@@ -667,4 +667,3 @@ document.addEventListener("DOMContentLoaded", () => {
   updateAuthLink();
   route();
 });
-
