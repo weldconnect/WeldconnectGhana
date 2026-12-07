@@ -416,17 +416,32 @@ function payForJob(job) {
   });
   handler.openIframe();
 }
+const PAY_FUNCTION = "verify-payments";   // must match the function name in Supabase
+
 async function verifyPayment(reference, jobId) {
   toast("Confirming your payment…");
-  const { data, error } = await sb.functions.invoke("verify-payments", { body: { reference, job_id: jobId } });
+  const fnUrl = CFG.SUPABASE_URL + "/functions/v1/" + PAY_FUNCTION;
   let detail = "";
-  if (error) {
-    try { const j = await error.context.json(); detail = j.error || j.message || ""; }
-    catch (e) { detail = error.message || "unknown error"; }
-  } else if (data && data.error) detail = data.error;
+  try {
+    const { data: sess } = await sb.auth.getSession();
+    const token = sess.session ? sess.session.access_token : "";
+    const res = await fetch(fnUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token, "apikey": CFG.SUPABASE_ANON_KEY },
+      body: JSON.stringify({ reference, job_id: jobId })
+    });
+    const text = await res.text();
+    let body = {};
+    try { body = JSON.parse(text); } catch (e) {}
+    if (!res.ok || body.error) {
+      detail = "[" + PAY_FUNCTION + " " + res.status + "] " + (body.error || body.message || text.slice(0, 120) || "no details");
+    }
+  } catch (e) {
+    detail = "Could not reach " + PAY_FUNCTION + " (network/CORS): " + (e.message || e);
+  }
   if (detail) {
-    console.error("verify-payment failed:", detail);
-    toast("Payment not confirmed: " + detail + " (ref " + reference + "). Call " + CFG.CONTACT.phone + " if you were charged.", "err");
+    console.error("verify payment failed:", detail);
+    toast("Payment not confirmed: " + detail + " | ref " + reference, "err");
     return;
   }
   toast("Payment confirmed! Contact details are now unlocked.");
