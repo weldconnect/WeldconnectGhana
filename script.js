@@ -66,6 +66,60 @@ async function updateAuthLink() {
   link.href = user ? "#/dashboard" : "#/login";
 }
 
+/* ===================== PHOTOS ===================== */
+const BUCKET = "welder-media";
+const MAX_WORK_PHOTOS = 8;
+
+function initials(name) {
+  return String(name || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] ? w[0].toUpperCase() : "").join("") || "?";
+}
+function avatarHtml(url, name, big) {
+  const cls = "avatar" + (big ? " avatar-lg" : "");
+  return url
+    ? `<img class="${cls}" src="${esc(url)}" alt="${esc(name)}" loading="lazy" data-lightbox="${esc(url)}">`
+    : `<span class="${cls} avatar-ph">${esc(initials(name))}</span>`;
+}
+function photoStrip(urls) {
+  if (!urls || !urls.length) return "";
+  return `<div class="strip">${urls.map(u => `<img src="${esc(u)}" alt="Work photo" loading="lazy" data-lightbox="${esc(u)}">`).join("")}</div>`;
+}
+function openLightbox(url) {
+  const box = document.createElement("div");
+  box.className = "lightbox";
+  box.innerHTML = `<img src="${esc(url)}" alt="Photo"><button type="button" aria-label="Close">✕</button>`;
+  box.addEventListener("click", () => box.remove());
+  document.body.appendChild(box);
+}
+// Shrink a phone photo before uploading (saves data and storage)
+function compressImage(file, maxDim, quality) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("Could not process that photo.")), "image/jpeg", quality);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file is not a photo we can read.")); };
+    img.src = url;
+  });
+}
+async function uploadPhoto(file, kind) {
+  const blob = await compressImage(file, kind === "avatar" ? 500 : 1280, 0.82);
+  const path = `${me.id}/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
+  if (error) throw error;
+  const { data } = sb.storage.from(BUCKET).getPublicUrl(path);
+  return { path, url: data.publicUrl };
+}
+function pathFromUrl(url) {
+  const i = String(url).indexOf("/" + BUCKET + "/");
+  return i < 0 ? null : decodeURIComponent(String(url).slice(i + BUCKET.length + 2).split("?")[0]);
+}
+
 /* ===================== ROUTER ===================== */
 // Pages: #/  (home)   #/login   #/signup/client   #/signup/welder   #/dashboard   #/admin
 let pendingScroll = null;
@@ -110,9 +164,10 @@ async function loadWelders() {
   if (!data.length) { list.innerHTML = '<p class="muted">No verified welders match this filter yet. New welders are joining soon.</p>'; return; }
   list.innerHTML = data.map(w => `
     <article class="card welder">
-      <span class="badge b-paid">✓ Verified</span>
-      <h3>${esc(w.full_name)}</h3>
+      <div class="who">${avatarHtml(w.avatar_url, w.full_name)}<div>
+        <h3>${esc(w.full_name)}</h3><span class="badge b-paid">✓ Verified</span></div></div>
       <p class="muted">📍 ${esc(w.town ? w.town + ", " : "")}${esc(w.region || "")}${w.experience_years ? " · " + esc(w.experience_years) + " yrs experience" : ""}</p>
+      ${photoStrip(w.photos)}
       <div class="chips">${(w.skills || []).map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div>
       ${w.bio ? `<p>${esc(w.bio)}</p>` : ""}
       <a class="btn btn-ghost sm" href="#/signup/client">Post a job</a>
@@ -249,7 +304,7 @@ function setupAuth() {
 
 /* ===================== DASHBOARD (clients + welders) ===================== */
 const dashApp = $("dashApp");
-let me = null, profile = null, wp = null;
+let me = null, profile = null, wp = null, myPhotos = [];
 const jobsById = new Map();
 
 const STATUS = {
@@ -272,6 +327,8 @@ async function initDashboard() {
   if (profile.role === "welder") {
     const { data } = await sb.from("welder_profiles").select("*").eq("id", me.id).maybeSingle();
     wp = data || { verified: false, skills: [] };
+    const ph = await sb.from("welder_photos").select("*").eq("welder_id", me.id).order("created_at");
+    myPhotos = ph.data || [];
   }
   await renderDash();
 }
@@ -288,7 +345,7 @@ async function renderDash() {
     body = `<section class="card panel"><h2>Admin</h2><p class="muted">Verify welders, read messages and track payments.</p><a class="btn btn-primary" href="#/admin">Open admin panel</a></section>`;
   } else if (profile.role === "client") body = await clientView();
   else body = await welderView();
-  dashApp.innerHTML = head + body + profileView();
+  dashApp.innerHTML = head + body + mediaView() + profileView();
 }
 
 async function clientView() {
@@ -379,6 +436,25 @@ async function welderView() {
     <section class="panel"><h2>My applications</h2><div class="stack">${appCards}</div></section>`;
 }
 
+function mediaView() {
+  if (profile.role !== "welder") return "";
+  const thumbs = myPhotos.map(p => `
+    <div class="thumb"><img src="${esc(p.url)}" alt="Work photo" loading="lazy" data-lightbox="${esc(p.url)}">
+      <button type="button" class="del" data-action="del-photo" data-id="${p.id}" aria-label="Delete photo">✕</button></div>`).join("");
+  return `
+    <section class="card panel">
+      <h2>My photos</h2>
+      <p class="muted">Clients choose welders they can see. Add a clear profile picture and photos of your best work.</p>
+      <div class="who" style="margin:14px 0">${avatarHtml(wp.avatar_url, profile.full_name, true)}
+        <label class="btn btn-ghost sm filebtn">${wp.avatar_url ? "Change profile picture" : "Add profile picture"}
+          <input type="file" accept="image/*" data-upload="avatar" hidden></label></div>
+      <div class="gallery">${thumbs || '<p class="muted">No work photos yet.</p>'}</div>
+      <label class="btn btn-primary sm filebtn" style="margin-top:14px">＋ Add work photos (${myPhotos.length}/${MAX_WORK_PHOTOS})
+        <input type="file" accept="image/*" multiple data-upload="photos" hidden></label>
+      <p class="muted small" id="uploadMsg"></p>
+    </section>`;
+}
+
 function profileView() {
   if (profile.role === "admin") return "";
   const welderBits = profile.role === "welder" ? `
@@ -455,6 +531,16 @@ function setupDashboard() {
     if (!b) return;
     const id = b.dataset.id, act = b.dataset.action;
 
+    if (act === "del-photo") {
+      if (!confirm("Delete this photo?")) return;
+      const photo = myPhotos.find(x => x.id === id);
+      const { error } = await sb.from("welder_photos").delete().eq("id", id);
+      if (error) return toast(error.message, "err");
+      if (photo && photo.path) sb.storage.from(BUCKET).remove([photo.path]);
+      myPhotos = myPhotos.filter(x => x.id !== id);
+      return renderDash();
+    }
+
     if (act === "logout") { await sb.auth.signOut(); location.hash = "#/"; updateAuthLink(); return; }
 
     if (act === "view-apps") {
@@ -464,7 +550,8 @@ function setupDashboard() {
       if (error) { box.innerHTML = ""; toast(error.message, "err"); return; }
       box.innerHTML = data.length ? data.map(a => `
         <div class="offer">
-          <div class="row"><strong>${esc(a.full_name)}</strong><strong>${money(a.price)}</strong></div>
+          <div class="row"><div class="who">${avatarHtml(a.avatar_url, a.full_name)}<strong>${esc(a.full_name)}</strong></div><strong>${money(a.price)}</strong></div>
+          ${photoStrip(a.photos)}
           <p class="muted">${esc(a.town || "")}, ${esc(a.region || "")} · ${esc(a.experience_years ?? "?")} yrs · ${esc((a.skills || []).join(", "))}</p>
           ${a.bio ? `<p>${esc(a.bio)}</p>` : ""}
           ${a.message ? `<p>“${esc(a.message)}”</p>` : ""}
@@ -516,7 +603,43 @@ function setupDashboard() {
     }
   });
 
-  dashApp.addEventListener("change", e => {
+  dashApp.addEventListener("change", async e => {
+    const up = e.target.closest("[data-upload]");
+    if (up && up.files && up.files.length) {
+      const kind = up.dataset.upload;
+      const files = Array.from(up.files);
+      const msg = $("uploadMsg");
+      try {
+        if (kind === "avatar") {
+          msg.textContent = "Uploading…";
+          const old = wp.avatar_url;
+          const { url } = await uploadPhoto(files[0], "avatar");
+          const { error } = await sb.from("welder_profiles").update({ avatar_url: url }).eq("id", me.id);
+          if (error) throw error;
+          wp.avatar_url = url;
+          const oldPath = old && pathFromUrl(old);
+          if (oldPath) sb.storage.from(BUCKET).remove([oldPath]);
+        } else {
+          const room = MAX_WORK_PHOTOS - myPhotos.length;
+          if (room <= 0) throw new Error("You already have " + MAX_WORK_PHOTOS + " photos. Delete one to add another.");
+          const take = files.slice(0, room);
+          for (let i = 0; i < take.length; i++) {
+            msg.textContent = "Uploading photo " + (i + 1) + " of " + take.length + "…";
+            const { path, url } = await uploadPhoto(take[i], "work");
+            const { data, error } = await sb.from("welder_photos").insert({ welder_id: me.id, url, path }).select().single();
+            if (error) throw error;
+            myPhotos.push(data);
+          }
+          if (files.length > room) toast("Only " + room + " photo(s) fitted. The rest were skipped.", "warn");
+        }
+        toast("Photo saved.");
+        await renderDash();
+      } catch (err) {
+        toast(err.message || "Upload failed.", "err");
+        if (msg) msg.textContent = "";
+      }
+      return;
+    }
     if (e.target.id === "jobRegion") {
       document.querySelectorAll("#jobList .job").forEach(card => {
         card.hidden = e.target.value && card.dataset.region !== e.target.value;
@@ -591,11 +714,14 @@ async function initAdmin() {
 }
 
 async function renderAdmin() {
-  const [wRes, rRes, pRes] = await Promise.all([
+  const [wRes, rRes, pRes, phRes] = await Promise.all([
     sb.from("welder_profiles").select("*, profiles(full_name, phone, region, town)").order("created_at", { ascending: false }),
     sb.from("requests").select("*").order("created_at", { ascending: false }).limit(50),
-    sb.from("payments").select("*, job:jobs(title, status), welder:profiles!payments_welder_id_fkey(full_name, phone)").order("created_at", { ascending: false }).limit(100)
+    sb.from("payments").select("*, job:jobs(title, status), welder:profiles!payments_welder_id_fkey(full_name, phone)").order("created_at", { ascending: false }).limit(100),
+    sb.from("welder_photos").select("welder_id, url").order("created_at")
   ]);
+  const photosOf = {};
+  (phRes.data || []).forEach(x => { (photosOf[x.welder_id] = photosOf[x.welder_id] || []).push(x.url); });
   const welders = wRes.data || [], requests = rRes.data || [], payments = pRes.data || [];
   const pending = welders.filter(w => !w.verified), verified = welders.filter(w => w.verified);
 
@@ -603,7 +729,8 @@ async function renderAdmin() {
     const p = w.profiles || {};
     return `
       <article class="card job">
-        <div class="row"><h3>${esc(p.full_name)}</h3><span class="badge ${w.verified ? "b-paid" : "b-assigned"}">${w.verified ? "Verified" : "Pending"}</span></div>
+        <div class="row"><div class="who">${avatarHtml(w.avatar_url, p.full_name)}<h3>${esc(p.full_name)}</h3></div><span class="badge ${w.verified ? "b-paid" : "b-assigned"}">${w.verified ? "Verified" : "Pending"}</span></div>
+        ${photoStrip(photosOf[w.id])}
         <p class="muted">${esc(p.town)}, ${esc(p.region)} · ${esc(w.experience_years ?? "?")} yrs · ${esc((w.skills || []).join(", "))}</p>
         ${w.bio ? `<p>${esc(w.bio)}</p>` : ""}
         <p><a href="tel:${esc(p.phone)}">📞 ${esc(p.phone)}</a> · <a href="${esc(waLink(p.phone, "Hello, this is WeldConnect about your welder account."))}" target="_blank" rel="noopener">WhatsApp</a></p>
@@ -660,6 +787,10 @@ function setupAdmin() {
 
 /* ===================== START ===================== */
 document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("click", e => {
+    const img = e.target.closest("[data-lightbox]");
+    if (img) openLightbox(img.dataset.lightbox);
+  });
   // Header: mobile menu + smooth-scroll links
   $("menuBtn").addEventListener("click", () => $("navLinks").classList.toggle("open"));
   document.addEventListener("click", e => {
