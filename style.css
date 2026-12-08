@@ -197,3 +197,15 @@ details summary{cursor:pointer}
 .lightbox{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px}
 .lightbox img{max-width:100%;max-height:90vh;border-radius:12px}
 .lightbox button{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;border:0;background:#fff;color:#000;font-size:1.1rem}
+
+/* ---------- Terms / Privacy ---------- */
+.legal{max-width:760px}
+.legal h1{margin-bottom:6px}
+.legal h2{font-size:1.2rem;margin:28px 0 8px}
+.legal p,.legal li{color:var(--muted);margin-bottom:10px}
+.legal ul{margin:0 0 10px 20px}
+.legal a:not(.btn){color:var(--accent);text-decoration:underline}
+footer a{text-decoration:underline}
+
+.cslot{margin-top:12px}
+.cslot p{margin:0}
