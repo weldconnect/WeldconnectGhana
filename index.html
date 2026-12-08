@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WeldConnect | Find Skilled Welders in Accra &amp; Eastern Region</title>
-<meta name="description" content="WeldConnect connects clients in Greater Accra and the Eastern Region with verified welders for gates, fabrication, repairs and construction projects.">
+<title>WeldConnect | Find Skilled Workers in Accra &amp; Eastern Region</title>
+<meta name="description" content="WeldConnect connects clients in Greater Accra and the Eastern Region with verified welders, carpenters, masons, contractors and other artisans.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,7 +17,7 @@
     <ul id="navLinks">
       <li><a href="#/" data-scroll="services">Services</a></li>
       <li><a href="#/" data-scroll="how">How it works</a></li>
-      <li><a href="#/" data-scroll="welders">Welders</a></li>
+      <li><a href="#/" data-scroll="welders">Workers</a></li>
       <li><a href="#/" data-scroll="contact">Contact</a></li>
       <li><a href="#/login" id="authLink">Log in</a></li>
       <li><a href="#/signup/client" class="btn btn-primary" style="padding:9px 20px">Post a job</a></li>
@@ -30,16 +30,16 @@
   <section class="hero">
     <div class="container">
       <span class="eyebrow">Greater Accra &amp; Eastern Region</span>
-      <h1>Find a <em>verified welder</em> for your job, fast.</h1>
-      <p>WeldConnect links clients with welders we have personally verified. Post your job, compare offers, and pay securely with Mobile Money or card.</p>
+      <h1>Find a <em>verified artisan</em> for your job, fast.</h1>
+      <p>WeldConnect links clients with welders, carpenters, masons, contractors and other artisans we have personally verified. Post your job for GH₵10, compare offers, and agree the work directly.</p>
       <div class="hero-cta">
         <a href="#/signup/client" class="btn btn-primary">Post a job</a>
-        <a href="#/signup/welder" class="btn btn-ghost">I'm a welder</a>
+        <a href="#/signup/welder" class="btn btn-ghost">I'm a worker</a>
       </div>
       <form class="search" id="searchForm" onsubmit="return false">
         <select id="searchRegion" aria-label="Region"></select>
         <select id="searchService" aria-label="Service type"></select>
-        <button class="btn btn-primary" type="submit" id="searchBtn">Find welders</button>
+        <button class="btn btn-primary" type="submit" id="searchBtn">Find workers</button>
       </form>
     </div>
   </section>
@@ -47,15 +47,18 @@
   <section id="services">
     <div class="container">
       <span class="eyebrow">Services</span>
-      <h2>Whatever you need joined, built or fixed</h2>
-      <p class="lead">From a simple gate repair to full structural projects, find welders with the right skills.</p>
+      <h2>Whatever you need built, joined or fixed</h2>
+      <p class="lead">From a simple gate repair to full structural projects, find verified workers with the right skills.</p>
       <div class="grid grid-3">
-        <div class="card"><div class="icon">🚪</div><h3>Gates &amp; Fences</h3><p>Custom designs, installation and repairs for homes and businesses.</p></div>
-        <div class="card"><div class="icon">🏗️</div><h3>Structural Steel</h3><p>Frames, trusses, roofing supports and heavy-duty construction welding.</p></div>
-        <div class="card"><div class="icon">🛠️</div><h3>Metal Fabrication</h3><p>Tables, shelves, racks, stands and built-to-order metal products.</p></div>
-        <div class="card"><div class="icon">🔧</div><h3>Repairs &amp; Maintenance</h3><p>Machinery, vehicles, tools and equipment fixed quickly on site or in-shop.</p></div>
-        <div class="card"><div class="icon">🧪</div><h3>Pipe Welding</h3><p>Pipelines, tanks and industrial piping by experienced pipe welders.</p></div>
-        <div class="card"><div class="icon">🎨</div><h3>Custom &amp; Artistic</h3><p>Sculptures, decorative railings and one-of-a-kind metalwork.</p></div>
+        <div class="card"><div class="icon">🚪</div><h3>Gates &amp; Fences</h3><p>Custom designs, installation and repairs.</p></div>
+        <div class="card"><div class="icon">🏗️</div><h3>Welding &amp; Steel</h3><p>Structural steel, pipes and metal fabrication.</p></div>
+        <div class="card"><div class="icon">🪚</div><h3>Carpentry &amp; Furniture</h3><p>Doors, wardrobes, roofing timber and furniture.</p></div>
+        <div class="card"><div class="icon">🧱</div><h3>Masonry &amp; Bricklaying</h3><p>Blockwork, plastering, foundations and walls.</p></div>
+        <div class="card"><div class="icon">👷</div><h3>Building Contractors</h3><p>Whole-house builds, renovations and project teams.</p></div>
+        <div class="card"><div class="icon">🚿</div><h3>Plumbing</h3><p>Pipes, tanks, bathrooms and drainage.</p></div>
+        <div class="card"><div class="icon">💡</div><h3>Electrical</h3><p>Wiring, fittings, lighting and repairs.</p></div>
+        <div class="card"><div class="icon">🎨</div><h3>Painting &amp; Finishing</h3><p>Interior, exterior and decorative finishes.</p></div>
+        <div class="card"><div class="icon">🧩</div><h3>Tiling, Roofing &amp; More</h3><p>Tiles, ceilings, roofing and other artisan work.</p></div>
       </div>
     </div>
   </section>
@@ -65,26 +68,26 @@
       <span class="eyebrow">How it works</span>
       <h2>From idea to finished job in five steps</h2>
       <div class="grid grid-3">
-        <div class="card"><div class="step-num">1</div><h3>Post your job</h3><p>Create a free account, describe the work, and set your budget and location.</p></div>
-        <div class="card"><div class="step-num">2</div><h3>Get offers</h3><p>Verified welders in your region send you their price and a message.</p></div>
-        <div class="card"><div class="step-num">3</div><h3>Choose a welder</h3><p>Compare skills, experience and price, then accept the offer you like.</p></div>
-        <div class="card"><div class="step-num">4</div><h3>Pay securely</h3><p>Pay through Paystack with Mobile Money or card. Contact details unlock after payment.</p></div>
-        <div class="card"><div class="step-num">5</div><h3>Get it done</h3><p>The welder does the work. Confirm completion and we release payment to the welder.</p></div>
-        <div class="card"><div class="step-num">✓</div><h3>Always protected</h3><p>Every welder is checked by WeldConnect before they can see or apply for jobs.</p></div>
+        <div class="card"><div class="step-num">1</div><h3>Post your job</h3><p>Create a free account, pay GH₵10 and post your job with budget and location.</p></div>
+        <div class="card"><div class="step-num">2</div><h3>Get offers</h3><p>Verified workers in your region pay GH₵10 to apply with their price and a message.</p></div>
+        <div class="card"><div class="step-num">3</div><h3>Choose a worker</h3><p>Compare skills, photos and price, then hire the worker you like.</p></div>
+        <div class="card"><div class="step-num">4</div><h3>Unlock the phone number</h3><p>Pay GH₵10 to unlock a phone number so you can talk and agree the details.</p></div>
+        <div class="card"><div class="step-num">5</div><h3>Get it done</h3><p>Agree payment directly with the worker. Mark the job done when finished.</p></div>
+        <div class="card"><div class="step-num">✓</div><h3>Verified workers</h3><p>Every worker is checked by WeldConnect before they can see or apply for jobs.</p></div>
       </div>
     </div>
   </section>
 
   <section id="welders">
     <div class="container">
-      <span class="eyebrow">Verified welders</span>
-      <h2>Meet welders near you</h2>
-      <p class="lead">Every welder listed here has been verified by WeldConnect. Post a job to get offers from them.</p>
+      <span class="eyebrow">Verified workers</span>
+      <h2>Meet workers near you</h2>
+      <p class="lead">Every worker listed here has been verified by WeldConnect. Post a job to get offers from them.</p>
       <div class="filters">
         <select id="dirRegion" aria-label="Filter by region"></select>
         <select id="dirService" aria-label="Filter by service"></select>
       </div>
-      <div class="grid grid-3" id="welderList"><p class="muted">Loading welders…</p></div>
+      <div class="grid grid-3" id="welderList"><p class="muted">Loading workers…</p></div>
     </div>
   </section>
 
@@ -96,20 +99,20 @@
         <div class="card">
           <h3>For clients</h3>
           <ul>
-            <li>Post jobs in minutes, free</li>
-            <li>Receive offers from verified welders</li>
-            <li>Pay securely with Mobile Money or card</li>
+            <li>Free account; GH₵10 to post a job</li>
+            <li>Receive offers from verified workers</li>
+            <li>Pay fees with Mobile Money or card</li>
           </ul>
           <a href="#/signup/client" class="btn btn-primary">Create client account</a>
         </div>
         <div class="card">
-          <h3>For welders</h3>
+          <h3>For workers &amp; artisans</h3>
           <ul>
             <li>Create a profile that showcases your skills</li>
             <li>Once verified, apply for jobs in your region</li>
-            <li>Get paid through WeldConnect after the job is done</li>
+            <li>GH₵10 to apply for a job; GH₵10 to unlock a client phone number</li>
           </ul>
-          <a href="#/signup/welder" class="btn btn-ghost">Join as a welder</a>
+          <a href="#/signup/welder" class="btn btn-ghost">Join as a worker</a>
         </div>
       </div>
     </div>
@@ -133,8 +136,8 @@
         <label>Phone or email <input type="text" name="contact" required maxlength="120" placeholder="How should we reach you?"></label>
         <label>I am a…
           <select name="role">
-            <option>Client looking for a welder</option>
-            <option>Welder wanting to join</option>
+            <option>Client looking for a worker</option>
+            <option>Worker wanting to join</option>
             <option>Other</option>
           </select>
         </label>
@@ -166,8 +169,8 @@
       <h2>Create your account</h2>
       <label>I am a…
         <select name="role" id="roleSelect">
-          <option value="client">Client (I need a welder)</option>
-          <option value="welder">Welder (I want jobs)</option>
+          <option value="client">Client (I need a worker)</option>
+          <option value="welder">Worker / artisan (I want jobs)</option>
         </select>
       </label>
       <div class="form-grid">
@@ -190,6 +193,7 @@
 
       <label>Email <input type="email" name="email" required autocomplete="email"></label>
       <label>Password (at least 8 characters) <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <p class="muted small">By creating an account you agree to our <a href="#/terms" style="text-decoration:underline">Terms</a> and <a href="#/privacy" style="text-decoration:underline">Privacy Policy</a>.</p>
       <button class="btn btn-primary" type="submit">Create account</button>
     </form>
 
@@ -207,15 +211,86 @@
   <div class="container" id="adminApp"><p class="muted">Loading…</p></div>
 </div>
 
+<!-- ======================= TERMS ======================= -->
+<div id="view-terms" class="view page" hidden>
+  <div class="container legal">
+    <h1>Terms of Service</h1>
+    <p class="muted">Last updated: December 2026</p>
+
+    <h2>1. What WeldConnect is</h2>
+    <p>WeldConnect is an online platform that connects clients who need work done (welding, carpentry, masonry, building, plumbing and other trades) with workers in Greater Accra and the Eastern Region of Ghana. WeldConnect is not the employer of any worker and is not a party to the agreements between clients and workers.</p>
+
+    <h2>2. Accounts</h2>
+    <p>You must give true information when you sign up and keep your password private. You are responsible for what happens on your account. Welders must be verified by WeldConnect before they can see and apply for jobs. WeldConnect may refuse, suspend or remove any account, for example for false information or bad behaviour.</p>
+
+    <h2>3. Jobs and offers</h2>
+    <p>Clients post jobs with a description, location and budget. Verified workers send offers with their own price. A client may hire one worker. Please describe jobs honestly and give workers the information they need.</p>
+
+    <h2>4. Payments</h2>
+    <p>WeldConnect charges a fee of GH₵10 each time: (a) a client posts a job, (b) a worker applies for a job, and (c) a client or worker unlocks the other person's phone number for a job. Fees are paid through Paystack by Mobile Money or card, are for the service of connecting people, and are non-refundable once the action is completed. Payment for the work itself is agreed and made directly between client and worker. WeldConnect does not hold, collect or guarantee that payment. We advise written agreements and paying in stages.</p>
+
+    <h2>5. Completing a job and problems</h2>
+    <p>The client may mark a job as done once the work is finished. If there is a problem, contact WeldConnect on the number or email below and we will try to help, but we cannot force payment or workmanship. If you were charged a fee but your job, offer or unlock did not appear, contact us with your payment reference and we will fix it.</p>
+
+    <h2>6. Not allowed</h2>
+    <p>Do not post false or illegal jobs, use someone else's identity, upload photos that are not yours, harass others, or misuse phone numbers you unlock (for example selling or spamming them).</p>
+
+    <h2>7. Photos and content</h2>
+    <p>Workers must own the photos they upload. By uploading, welders allow WeldConnect to display them on the site to show their work. Workers can delete their photos at any time.</p>
+
+    <h2>8. Our responsibility</h2>
+    <p>WeldConnect is a connecting platform. To the extent the law allows, WeldConnect is not responsible for the quality, safety or timing of work, for payments between clients and workers, or for losses from agreements between them. Verification is a basic check and is not a guarantee.</p>
+
+    <h2>9. Changes and contact</h2>
+    <p>We may update these terms and will post the new version here. Questions: <a href="mailto:4260genius@gmail.com">4260genius@gmail.com</a> or <a href="tel:+233531980487">+233 53 198 0487</a>.</p>
+    <p><a href="#/" class="btn btn-ghost sm">← Back to home</a></p>
+  </div>
+</div>
+
+<!-- ======================= PRIVACY ======================= -->
+<div id="view-privacy" class="view page" hidden>
+  <div class="container legal">
+    <h1>Privacy Policy</h1>
+    <p class="muted">Last updated: December 2026</p>
+
+    <h2>1. What we collect</h2>
+    <p>When you sign up we collect your name, phone number, email, region and town. Welders also give their skills, experience, a short bio, and may upload a profile picture and photos of their work. Clients give job details such as the description, budget and location. Messages you send through the contact form are also saved.</p>
+
+    <h2>2. How we use it</h2>
+    <p>We use your information to run WeldConnect: to create your account, verify welders, show jobs and offers, process payments, and contact you about your account or a job. We do not sell your information.</p>
+
+    <h2>3. Who can see it</h2>
+    <ul>
+      <li>Verified workers appear publicly with their name, area, skills, bio and photos. Their phone number is not shown publicly.</li>
+      <li>A client and a worker see each other's phone number only after they pay the GH₵10 unlock fee for that job.</li>
+      <li>WeldConnect's administrators can see account details so we can verify welders and help with problems.</li>
+    </ul>
+
+    <h2>4. Payments</h2>
+    <p>Payments are handled by Paystack. WeldConnect does not see or store your card or Mobile Money details. We keep a record of each fee (amount, type, reference and job).</p>
+
+    <h2>5. Where it is stored</h2>
+    <p>Your data is stored with our service providers, including Supabase (database and photo storage) and Paystack (payments). We keep it only as long as needed to run the service or as the law requires.</p>
+
+    <h2>6. Your rights</h2>
+    <p>Under Ghana's Data Protection Act, 2012 (Act 843), you can ask to see, correct or delete the personal information we hold about you. Welders can delete their own photos from their dashboard. To make a request, contact us below.</p>
+
+    <h2>7. Contact</h2>
+    <p><a href="mailto:4260genius@gmail.com">4260genius@gmail.com</a> · <a href="tel:+233531980487">+233 53 198 0487</a></p>
+    <p><a href="#/" class="btn btn-ghost sm">← Back to home</a></p>
+  </div>
+</div>
+
 <footer>
   <div class="container foot">
     <div>© <span id="year"></span> WeldConnect. All rights reserved.</div>
     <div>Greater Accra &amp; Eastern Region · +233 53 198 0487</div>
+    <div><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></div>
   </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
-<script src="script.js?v=7"></script>
+<script src="script.js?v=9"></script>
 </body>
 </html>
