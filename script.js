@@ -13,7 +13,12 @@ const CFG = {
 
   CONTACT: { phone: "+233 53 198 0487", whatsapp: "233531980487", email: "4260genius@gmail.com" },
   REGIONS: ["Greater Accra", "Eastern"],
-  SERVICES: ["Gates & fences", "Structural steel", "Metal fabrication", "Repairs & maintenance", "Pipe welding", "Custom / artistic work"]
+  SERVICES: [
+    "Gates & fences", "Structural steel", "Metal fabrication", "Pipe welding", "Custom / artistic work",
+    "Carpentry & furniture", "Masonry & bricklaying", "Building contractor", "Plumbing", "Electrical work",
+    "Painting & finishing", "Tiling & flooring", "Roofing & ceiling", "Repairs & maintenance", "Other artisan work"
+  ],
+  FEE_GHS: 10   // fee to post a job, to apply for a job, and to unlock a phone number
 };
 /* ------------------------------------------------------ */
 
@@ -129,7 +134,7 @@ function currentRoute() {
   return { name: parts[0] || "home", arg: parts[1] || "" };
 }
 function showView(name) {
-  ["home", "auth", "dashboard", "admin"].forEach(v => { $("view-" + v).hidden = v !== name; });
+  ["home", "auth", "dashboard", "admin", "terms", "privacy"].forEach(v => { $("view-" + v).hidden = v !== name; });
 }
 async function route() {
   const { name, arg } = currentRoute();
@@ -140,6 +145,8 @@ async function route() {
     showView("dashboard"); window.scrollTo(0, 0); await initDashboard();
   } else if (name === "admin") {
     showView("admin"); window.scrollTo(0, 0); await initAdmin();
+  } else if (name === "terms" || name === "privacy") {
+    showView(name); window.scrollTo(0, 0);
   } else {
     showView("home");
     if (pendingScroll) {
@@ -161,7 +168,7 @@ async function loadWelders() {
   if ($("dirService").value) q = q.contains("skills", [$("dirService").value]);
   const { data, error } = await q;
   if (error) { list.innerHTML = '<p class="muted">Could not load welders right now. Please try again later.</p>'; return; }
-  if (!data.length) { list.innerHTML = '<p class="muted">No verified welders match this filter yet. New welders are joining soon.</p>'; return; }
+  if (!data.length) { list.innerHTML = '<p class="muted">No verified workers match this filter yet. New welders are joining soon.</p>'; return; }
   list.innerHTML = data.map(w => `
     <article class="card welder">
       <div class="who">${avatarHtml(w.avatar_url, w.full_name)}<div>
@@ -304,11 +311,11 @@ function setupAuth() {
 
 /* ===================== DASHBOARD (clients + welders) ===================== */
 const dashApp = $("dashApp");
-let me = null, profile = null, wp = null, myPhotos = [];
+let me = null, profile = null, wp = null, myPhotos = [], unlocked = new Set();
 const jobsById = new Map();
 
 const STATUS = {
-  open: "Open", assigned: "Awaiting payment", paid: "Paid", completed: "Completed", cancelled: "Cancelled",
+  open: "Open", assigned: "Worker hired", paid: "Paid", completed: "Completed", cancelled: "Cancelled",
   pending: "Pending", accepted: "Accepted", rejected: "Not selected"
 };
 const badge = s => `<span class="badge b-${esc(s)}">${esc(STATUS[s] || s)}</span>`;
@@ -330,11 +337,16 @@ async function initDashboard() {
     const ph = await sb.from("welder_photos").select("*").eq("welder_id", me.id).order("created_at");
     myPhotos = ph.data || [];
   }
+  unlocked = new Set();
+  if (profile.role !== "admin") {
+    const ul = await sb.from("fee_payments").select("job_id, target_id").eq("user_id", me.id).eq("kind", "unlock");
+    (ul.data || []).forEach(r => unlocked.add(r.job_id + ":" + r.target_id));
+  }
   await renderDash();
 }
 
 async function renderDash() {
-  const roleLine = { client: "Client account", welder: "Welder account", admin: "Administrator" }[profile.role];
+  const roleLine = { client: "Client account", welder: "Worker account", admin: "Administrator" }[profile.role];
   const head = `
     <div class="dash-head">
       <div><h1>Hello, ${esc((profile.full_name || "there").split(" ")[0])} 👋</h1><p class="muted">${roleLine}</p></div>
@@ -342,10 +354,16 @@ async function renderDash() {
     </div>`;
   let body;
   if (profile.role === "admin") {
-    body = `<section class="card panel"><h2>Admin</h2><p class="muted">Verify welders, read messages and track payments.</p><a class="btn btn-primary" href="#/admin">Open admin panel</a></section>`;
+    body = `<section class="card panel"><h2>Admin</h2><p class="muted">Verify workers, read messages and track fees.</p><a class="btn btn-primary" href="#/admin">Open admin panel</a></section>`;
   } else if (profile.role === "client") body = await clientView();
   else body = await welderView();
-  dashApp.innerHTML = head + body + mediaView() + profileView();
+  dashApp.innerHTML = head + pendingBanner() + body + mediaView() + profileView();
+}
+
+function contactBtn(jobId, targetId, whose) {
+  return unlocked.has(jobId + ":" + targetId)
+    ? `<button class="btn btn-ghost sm" data-action="show-contact" data-job="${esc(jobId)}" data-target="${esc(targetId)}">Show phone number</button>`
+    : `<button class="btn btn-primary sm" data-action="unlock" data-job="${esc(jobId)}" data-target="${esc(targetId)}">Unlock ${esc(whose)} phone · GH₵ ${CFG.FEE_GHS}</button>`;
 }
 
 async function clientView() {
@@ -357,22 +375,22 @@ async function clientView() {
     <section class="card panel">
       <h2>Post a job</h2>
       <form data-form="post-job" class="form-grid">
-        <label class="full">Job title <input name="title" required maxlength="120" placeholder="e.g. Install a 3m sliding gate"></label>
-        <label>Service <select name="service">${serviceOptions()}</select></label>
+        <label class="full">Job title <input name="title" required maxlength="120" placeholder="e.g. Build a wardrobe, install a 3m gate, plaster a house"></label>
+        <label>Type of work <select name="service">${serviceOptions()}</select></label>
         <label>Budget (GH₵) <input name="budget" type="number" min="1" step="0.01" required></label>
         <label>Region <select name="region">${regionOptions(profile.region)}</select></label>
         <label>Town / area <input name="town" required maxlength="80" value="${esc(profile.town || "")}"></label>
-        <label class="full">Describe the work <textarea name="description" required maxlength="1500" placeholder="Sizes, materials, timeline, anything the welder should know"></textarea></label>
-        <div class="full"><button class="btn btn-primary" type="submit">Post job</button></div>
+        <label class="full">Describe the work <textarea name="description" required maxlength="1500" placeholder="Sizes, materials, timeline, anything the worker should know"></textarea></label>
+        <p class="muted small full">Posting a job costs GH₵ ${CFG.FEE_GHS}. You pay with Mobile Money or card, then your job goes live straight away.</p>
+        <div class="full"><button class="btn btn-primary" type="submit">Pay GH₵ ${CFG.FEE_GHS} &amp; post job</button></div>
       </form>
     </section>`;
 
   const cards = jobs.map(j => {
     let actions = "";
     if (j.status === "open") actions = `<button class="btn btn-ghost sm" data-action="view-apps" data-id="${j.id}">View offers</button><button class="btn btn-ghost sm" data-action="cancel-job" data-id="${j.id}">Cancel</button>`;
-    else if (j.status === "assigned") actions = `<button class="btn btn-primary sm" data-action="pay" data-id="${j.id}">Pay ${money(j.agreed_price)}</button><button class="btn btn-ghost sm" data-action="cancel-job" data-id="${j.id}">Cancel</button>`;
-    else if (j.status === "paid") actions = `<button class="btn btn-ghost sm" data-action="contact" data-id="${j.id}">Show welder contact</button><button class="btn btn-primary sm" data-action="complete-job" data-id="${j.id}">Mark completed</button>`;
-    else if (j.status === "completed") actions = `<button class="btn btn-ghost sm" data-action="contact" data-id="${j.id}">Show welder contact</button>`;
+    else if (j.status === "assigned" || j.status === "paid") actions = `<button class="btn btn-ghost sm" data-action="view-apps" data-id="${j.id}">View offers</button><button class="btn btn-primary sm" data-action="complete-job" data-id="${j.id}">Mark job done</button><button class="btn btn-ghost sm" data-action="cancel-job" data-id="${j.id}">Cancel</button>`;
+    else if (j.status === "completed") actions = `<button class="btn btn-ghost sm" data-action="view-apps" data-id="${j.id}">View offers</button>`;
     return `
       <article class="card job">
         <div class="row"><h3>${esc(j.title)}</h3>${badge(j.status)}</div>
@@ -392,7 +410,7 @@ async function welderView() {
   }
   const [jobsRes, appsRes] = await Promise.all([
     sb.from("jobs").select("*").eq("status", "open").order("created_at", { ascending: false }),
-    sb.from("applications").select("*, job:jobs(id,title,service,region,town,status,agreed_price)").eq("welder_id", me.id).order("created_at", { ascending: false })
+    sb.from("applications").select("*, job:jobs(id,client_id,title,service,region,town,status,agreed_price)").eq("welder_id", me.id).order("created_at", { ascending: false })
   ]);
   const jobs = jobsRes.data || [], apps = appsRes.data || [];
   const applied = new Set(apps.map(a => a.job_id));
@@ -404,25 +422,19 @@ async function welderView() {
       <p>${esc(j.description)}</p>
       <div class="actions">${applied.has(j.id)
         ? '<span class="badge b-pending">Applied</span>'
-        : `<button class="btn btn-primary sm" data-action="apply-form" data-id="${j.id}" data-budget="${j.budget}">Apply</button>`}</div>
+        : `<button class="btn btn-primary sm" data-action="apply-form" data-id="${j.id}" data-budget="${j.budget}">Apply · GH₵ ${CFG.FEE_GHS}</button>`}</div>
       <div class="extra"></div>
     </article>`).join("") || '<p class="muted">No open jobs right now. Check back soon.</p>';
 
   const appCards = apps.map(a => {
     const j = a.job;
-    let info = "", actions = "";
-    if (a.status === "accepted" && j) {
-      if (j.status === "assigned") info = '<p class="muted">Waiting for the client to pay. It will show here once they have.</p>';
-      else if (j.status === "paid" || j.status === "completed") {
-        info = '<p class="muted">Payment received. Contact the client to start the job. You will be paid out after the client confirms completion.</p>';
-        actions = `<button class="btn btn-primary sm" data-action="contact" data-id="${j.id}">Show client contact</button>`;
-      }
-    }
+    const info = a.status === "accepted" ? '<p class="muted">🎉 The client hired you for this job. Unlock their number to agree the details.</p>' : "";
+    const slot = (j && j.client_id && a.status !== "rejected") ? `<div class="cslot">${contactBtn(j.id, j.client_id, "client's")}</div>` : "";
     return `
       <article class="card job">
         <div class="row"><h3>${esc(j ? j.title : "Job no longer available")}</h3>${badge(a.status)}</div>
         <p class="muted">Your price ${money(a.price)}${j ? " · " + esc(j.town) + ", " + esc(j.region) : ""}</p>
-        ${info}<div class="actions">${actions}</div><div class="extra"></div>
+        ${info}${slot}
       </article>`;
   }).join("") || '<p class="muted">You have not applied for any jobs yet.</p>';
 
@@ -444,7 +456,7 @@ function mediaView() {
   return `
     <section class="card panel">
       <h2>My photos</h2>
-      <p class="muted">Clients choose welders they can see. Add a clear profile picture and photos of your best work.</p>
+      <p class="muted">Clients choose workers they can see. Add a clear profile picture and photos of your best work.</p>
       <div class="who" style="margin:14px 0">${avatarHtml(wp.avatar_url, profile.full_name, true)}
         <label class="btn btn-ghost sm filebtn">${wp.avatar_url ? "Change profile picture" : "Add profile picture"}
           <input type="file" accept="image/*" data-upload="avatar" hidden></label></div>
@@ -477,51 +489,85 @@ function profileView() {
     </details>`;
 }
 
-/* ---- Payment (Paystack) ---- */
-function payForJob(job) {
-  const ref = "WC-" + job.id.slice(0, 8) + "-" + Date.now();
+/* ---- Fees (Paystack, GH₵10 each) ---- */
+const PAY_FUNCTION = "smart-worker";   // must match the function name in Supabase
+const DONE_MSG = {
+  post_job: "Job posted! Verified workers can now send you offers.",
+  apply: "Offer sent!",
+  unlock: "Phone number unlocked."
+};
+
+function payFee(kind, payload, onDone) {
+  const ref = "WC-" + kind + "-" + me.id.slice(0, 6) + "-" + Date.now();
   const handler = PaystackPop.setup({
     key: CFG.PAYSTACK_PUBLIC_KEY,
     email: me.email,
-    amount: Math.round(Number(job.agreed_price) * 100), // pesewas
+    amount: Math.round(CFG.FEE_GHS * 100),   // pesewas
     currency: "GHS",
     ref,
-    metadata: { job_id: job.id },
-    callback: function (resp) { verifyPayment(resp.reference, job.id); },
-    onClose: function () { toast("Payment window closed.", "warn"); }
+    metadata: { kind },
+    callback: function (resp) { finishFee(kind, resp.reference, payload, onDone); },
+    onClose: function () { toast("Payment window closed. You were not charged.", "warn"); }
   });
   handler.openIframe();
 }
-const PAY_FUNCTION = "smart-worker";   // must match the function name in Supabase
 
-async function verifyPayment(reference, jobId) {
-  toast("Confirming your payment…");
+async function callPayFunction(kind, reference, payload) {
   const fnUrl = CFG.SUPABASE_URL + "/functions/v1/" + PAY_FUNCTION;
-  let detail = "";
   try {
     const { data: sess } = await sb.auth.getSession();
     const token = sess.session ? sess.session.access_token : "";
     const res = await fetch(fnUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token, "apikey": CFG.SUPABASE_ANON_KEY },
-      body: JSON.stringify({ reference, job_id: jobId })
+      body: JSON.stringify({ kind, reference, ...payload })
     });
     const text = await res.text();
     let body = {};
     try { body = JSON.parse(text); } catch (e) {}
-    if (!res.ok || body.error) {
-      detail = "[" + PAY_FUNCTION + " " + res.status + "] " + (body.error || body.message || text.slice(0, 120) || "no details");
-    }
+    if (!res.ok || body.error) return { error: "[" + res.status + "] " + (body.error || body.message || text.slice(0, 120) || "no details") };
+    return { data: body };
   } catch (e) {
-    detail = "Could not reach " + PAY_FUNCTION + " (network/CORS): " + (e.message || e);
+    return { error: "Could not reach the payment service (" + (e.message || e) + ")" };
   }
-  if (detail) {
-    console.error("verify payment failed:", detail);
-    toast("Payment not confirmed: " + detail + " | ref " + reference, "err");
-    return;
+}
+
+async function finishFee(kind, reference, payload, onDone) {
+  try { localStorage.setItem("wc_pending", JSON.stringify({ kind, reference, payload, uid: me.id })); } catch (e) {}
+  toast("Confirming your payment…");
+  const r = await callPayFunction(kind, reference, payload);
+  if (r.error) {
+    toast("We got your payment but could not finish: " + r.error + " | ref " + reference, "err");
+    return renderDash();   // shows the Retry banner
   }
-  toast("Payment confirmed! Contact details are now unlocked.");
-  await renderDash();
+  try { localStorage.removeItem("wc_pending"); } catch (e) {}
+  if (kind === "unlock") unlocked.add(payload.job_id + ":" + payload.target_id);
+  toast(DONE_MSG[kind] || "Done.");
+  if (onDone) await onDone(r.data); else await renderDash();
+}
+
+function getPending() {
+  try {
+    const p = JSON.parse(localStorage.getItem("wc_pending") || "null");
+    return p && me && p.uid === me.id ? p : null;
+  } catch (e) { return null; }
+}
+function pendingBanner() {
+  const p = getPending();
+  if (!p) return "";
+  return `<div class="banner"><strong>We received your GH₵ ${CFG.FEE_GHS} payment but the last step did not finish.</strong>
+    Tap Retry. You will not be charged again. (Ref ${esc(p.reference)})
+    <div class="actions"><button class="btn btn-primary sm" data-action="retry-pending">Retry now</button>
+    <button class="btn btn-ghost sm" data-action="dismiss-pending">Dismiss</button></div></div>`;
+}
+
+async function showContactInto(slot, jobId, targetId) {
+  const { data, error } = await sb.rpc("get_contact", { p_job_id: jobId, p_target: targetId });
+  if (error) { toast(error.message, "err"); return; }
+  const c = data && data[0];
+  slot.innerHTML = c ? `<p><strong>${esc(c.full_name)}</strong><br>
+    <a href="tel:${esc(c.phone)}">📞 ${esc(c.phone)}</a> ·
+    <a href="${esc(waLink(c.phone, "Hello, I found you on WeldConnect about a job."))}" target="_blank" rel="noopener">WhatsApp</a></p>` : "";
 }
 
 /* ---- Dashboard events ---- */
@@ -545,26 +591,31 @@ function setupDashboard() {
 
     if (act === "view-apps") {
       const box = extraOf(b);
+      const job = jobsById.get(id);
       box.innerHTML = '<p class="muted">Loading offers…</p>';
       const { data, error } = await sb.rpc("job_applications", { p_job_id: id });
       if (error) { box.innerHTML = ""; toast(error.message, "err"); return; }
-      box.innerHTML = data.length ? data.map(a => `
+      box.innerHTML = data.length ? data.map(a => {
+        const canHire = job && job.status === "open" && a.status === "pending";
+        return `
         <div class="offer">
           <div class="row"><div class="who">${avatarHtml(a.avatar_url, a.full_name)}<strong>${esc(a.full_name)}</strong></div><strong>${money(a.price)}</strong></div>
           ${photoStrip(a.photos)}
           <p class="muted">${esc(a.town || "")}, ${esc(a.region || "")} · ${esc(a.experience_years ?? "?")} yrs · ${esc((a.skills || []).join(", "))}</p>
           ${a.bio ? `<p>${esc(a.bio)}</p>` : ""}
           ${a.message ? `<p>“${esc(a.message)}”</p>` : ""}
-          <button class="btn btn-primary sm" data-action="accept" data-id="${a.id}">Accept this offer</button>
-        </div>`).join("") : '<p class="muted">No offers yet. Verified welders in your region will respond soon.</p>';
+          <div class="actions">${canHire ? `<button class="btn btn-primary sm" data-action="accept" data-id="${a.id}">Hire this worker</button>` : badge(a.status)}</div>
+          <div class="cslot">${contactBtn(id, a.welder_id, "worker's")}</div>
+        </div>`;
+      }).join("") : '<p class="muted">No offers yet. Verified workers in your region will respond soon.</p>';
       return;
     }
 
     if (act === "accept") {
-      if (!confirm("Accept this offer? You will then be asked to pay.")) return;
+      if (!confirm("Hire this worker? Your other offers will be closed and the job will stop taking offers.")) return;
       const { error } = await sb.rpc("accept_application", { p_app_id: id });
       if (error) return toast(error.message, "err");
-      toast("Offer accepted. Pay to unlock the welder's contact."); return renderDash();
+      toast("Worker hired. Unlock their phone number to talk."); return renderDash();
     }
     if (act === "cancel-job") {
       if (!confirm("Cancel this job?")) return;
@@ -573,21 +624,32 @@ function setupDashboard() {
       return renderDash();
     }
     if (act === "complete-job") {
-      if (!confirm("Confirm the work is finished and you are satisfied? This releases payment to the welder.")) return;
+      if (!confirm("Mark this job as done?")) return;
       const { error } = await sb.rpc("complete_job", { p_job_id: id });
       if (error) return toast(error.message, "err");
-      toast("Job marked completed. Thank you!"); return renderDash();
+      toast("Job marked as done. Thank you!"); return renderDash();
     }
-    if (act === "pay") { const job = jobsById.get(id); if (job) payForJob(job); return; }
 
-    if (act === "contact") {
-      const box = extraOf(b);
-      const { data, error } = await sb.rpc("job_contact", { p_job_id: id });
-      if (error) return toast(error.message, "err");
-      const c = data[0];
-      box.innerHTML = c ? `<div class="offer"><strong>${esc(c.role === "welder" ? "Welder" : "Client")}: ${esc(c.full_name)}</strong>
-        <p><a href="tel:${esc(c.phone)}">📞 ${esc(c.phone)}</a> · <a href="${esc(waLink(c.phone, "Hello, this is about our WeldConnect job."))}" target="_blank" rel="noopener">WhatsApp</a></p></div>` : "";
+    if (act === "unlock") {
+      const job = b.dataset.job, target = b.dataset.target;
+      if (!confirm("Unlock this phone number for GH₵ " + CFG.FEE_GHS + "?")) return;
+      const slot = b.closest(".cslot");
+      payFee("unlock", { job_id: job, target_id: target }, async () => {
+        if (slot && slot.isConnected) await showContactInto(slot, job, target); else await renderDash();
+      });
       return;
+    }
+    if (act === "show-contact") { await showContactInto(b.closest(".cslot"), b.dataset.job, b.dataset.target); return; }
+
+    if (act === "retry-pending") {
+      const p = getPending();
+      if (!p) return renderDash();
+      return finishFee(p.kind, p.reference, p.payload, null);
+    }
+    if (act === "dismiss-pending") {
+      if (!confirm("Dismiss this? If you were charged and your job or offer is missing, contact us on " + CFG.CONTACT.phone + " first.")) return;
+      try { localStorage.removeItem("wc_pending"); } catch (e) {}
+      return renderDash();
     }
 
     if (act === "apply-form") {
@@ -596,8 +658,9 @@ function setupDashboard() {
         <form data-form="apply" data-job="${esc(id)}" class="offer form-grid">
           <label>Your price (GH₵) <input name="price" type="number" min="1" step="0.01" required value="${esc(b.dataset.budget)}"></label>
           <span></span>
-          <label class="full">Message to the client <textarea name="message" maxlength="600" placeholder="Tell the client why you are the right welder and how soon you can start"></textarea></label>
-          <div class="full"><button class="btn btn-primary sm" type="submit">Send offer</button></div>
+          <label class="full">Message to the client <textarea name="message" maxlength="600" placeholder="Tell the client why you are the right worker and how soon you can start"></textarea></label>
+          <p class="muted small full">Applying costs GH₵ ${CFG.FEE_GHS}, paid with Mobile Money or card.</p>
+          <div class="full"><button class="btn btn-primary sm" type="submit">Pay GH₵ ${CFG.FEE_GHS} &amp; send offer</button></div>
         </form>`;
       b.hidden = true;
     }
@@ -659,21 +722,21 @@ function setupDashboard() {
       if (kind === "post-job") {
         const budget = Number(fd.get("budget"));
         if (!(budget > 0)) throw new Error("Enter a valid budget.");
-        const { error } = await sb.from("jobs").insert({
-          client_id: me.id, title: fd.get("title").trim(), description: fd.get("description").trim(),
+        const job = {
+          title: fd.get("title").trim(), description: fd.get("description").trim(),
           service: fd.get("service"), region: fd.get("region"), town: fd.get("town").trim(), budget
-        });
-        if (error) throw error;
-        toast("Job posted! Verified welders can now send you offers.");
+        };
+        if (job.title.length < 3) throw new Error("Job title is too short.");
+        payFee("post_job", { job });
+        btn.disabled = false;
+        return;
       }
       if (kind === "apply") {
         const price = Number(fd.get("price"));
         if (!(price > 0)) throw new Error("Enter a valid price.");
-        const { error } = await sb.from("applications").insert({
-          job_id: f.dataset.job, welder_id: me.id, price, message: (fd.get("message") || "").trim()
-        });
-        if (error) throw new Error(error.code === "23505" ? "You already applied for this job." : error.message);
-        toast("Offer sent!");
+        payFee("apply", { job_id: f.dataset.job, price, message: (fd.get("message") || "").trim() });
+        btn.disabled = false;
+        return;
       }
       if (kind === "profile") {
         const { error } = await sb.from("profiles").update({
@@ -717,12 +780,12 @@ async function renderAdmin() {
   const [wRes, rRes, pRes, phRes] = await Promise.all([
     sb.from("welder_profiles").select("*, profiles(full_name, phone, region, town)").order("created_at", { ascending: false }),
     sb.from("requests").select("*").order("created_at", { ascending: false }).limit(50),
-    sb.from("payments").select("*, job:jobs(title, status), welder:profiles!payments_welder_id_fkey(full_name, phone)").order("created_at", { ascending: false }).limit(100),
+    sb.from("fee_payments").select("*, user:profiles!fee_payments_user_id_fkey(full_name, phone), job:jobs(title)").order("created_at", { ascending: false }).limit(200),
     sb.from("welder_photos").select("welder_id, url").order("created_at")
   ]);
   const photosOf = {};
   (phRes.data || []).forEach(x => { (photosOf[x.welder_id] = photosOf[x.welder_id] || []).push(x.url); });
-  const welders = wRes.data || [], requests = rRes.data || [], payments = pRes.data || [];
+  const welders = wRes.data || [], requests = rRes.data || [], fees = pRes.data || [];
   const pending = welders.filter(w => !w.verified), verified = welders.filter(w => w.verified);
 
   const welderCard = w => {
@@ -733,35 +796,32 @@ async function renderAdmin() {
         ${photoStrip(photosOf[w.id])}
         <p class="muted">${esc(p.town)}, ${esc(p.region)} · ${esc(w.experience_years ?? "?")} yrs · ${esc((w.skills || []).join(", "))}</p>
         ${w.bio ? `<p>${esc(w.bio)}</p>` : ""}
-        <p><a href="tel:${esc(p.phone)}">📞 ${esc(p.phone)}</a> · <a href="${esc(waLink(p.phone, "Hello, this is WeldConnect about your welder account."))}" target="_blank" rel="noopener">WhatsApp</a></p>
-        <div class="actions"><button class="btn ${w.verified ? "btn-ghost" : "btn-primary"} sm" data-id="${w.id}" data-verify="${!w.verified}">${w.verified ? "Revoke verification" : "Verify welder"}</button></div>
+        <p><a href="tel:${esc(p.phone)}">📞 ${esc(p.phone)}</a> · <a href="${esc(waLink(p.phone, "Hello, this is WeldConnect about your worker account."))}" target="_blank" rel="noopener">WhatsApp</a></p>
+        <div class="actions"><button class="btn ${w.verified ? "btn-ghost" : "btn-primary"} sm" data-id="${w.id}" data-verify="${!w.verified}">${w.verified ? "Revoke verification" : "Verify worker"}</button></div>
       </article>`;
   };
 
-  const totalPaid = payments.reduce((s, p) => s + Number(p.amount), 0);
-  const totalFees = payments.reduce((s, p) => s + Number(p.commission), 0);
+  const FEE_LABEL = { post_job: "Posted a job", apply: "Applied for a job", unlock: "Unlocked a phone number" };
+  const totalFees = fees.reduce((s, f) => s + Number(f.amount), 0);
 
   adminApp.innerHTML = `
     <div class="dash-head"><div><h1>Admin panel</h1><p class="muted">Signed in as administrator</p></div>
       <a class="btn btn-ghost sm" href="#/dashboard">Back to dashboard</a></div>
 
-    <section class="panel"><h2>Welders waiting for verification (${pending.length})</h2>
+    <section class="panel"><h2>Workers waiting for verification (${pending.length})</h2>
       <div class="stack">${pending.map(welderCard).join("") || '<p class="muted">Nobody is waiting.</p>'}</div></section>
 
-    <section class="panel"><h2>Verified welders (${verified.length})</h2>
+    <section class="panel"><h2>Verified workers (${verified.length})</h2>
       <div class="stack">${verified.map(welderCard).join("") || '<p class="muted">No verified welders yet.</p>'}</div></section>
 
-    <section class="panel"><h2>Payments</h2>
-      <p class="muted">Total received ${money(totalPaid)} · Your fees ${money(totalFees)}</p>
-      <div class="stack">${payments.map(p => {
-        const owed = Number(p.amount) - Number(p.commission);
-        const w = p.welder || {};
-        return `<article class="card job">
-          <div class="row"><h3>${esc(p.job ? p.job.title : "Job")}</h3><strong>${money(p.amount)}</strong></div>
-          <p class="muted">Ref ${esc(p.reference)} · ${new Date(p.created_at).toLocaleString("en-GB")} · Job ${esc(p.job ? p.job.status : "")}</p>
-          <p>Pay out <strong>${money(owed)}</strong> to ${esc(w.full_name)} (<a href="tel:${esc(w.phone)}">${esc(w.phone)}</a>) after the client confirms completion. Fee kept: ${money(p.commission)}.</p>
-        </article>`;
-      }).join("") || '<p class="muted">No payments yet.</p>'}</div></section>
+    <section class="panel"><h2>Fees received</h2>
+      <p class="muted">${fees.length} payments · Total ${money(totalFees)}</p>
+      <div class="stack">${fees.map(f => `
+        <article class="card job">
+          <div class="row"><h3>${esc(FEE_LABEL[f.kind] || f.kind)}</h3><strong>${money(f.amount)}</strong></div>
+          <p class="muted">${esc(f.user ? f.user.full_name : "")} · ${f.user ? `<a href="tel:${esc(f.user.phone)}">${esc(f.user.phone)}</a>` : ""}</p>
+          <p class="muted small">${f.job ? esc(f.job.title) + " · " : ""}Ref ${esc(f.reference)} · ${new Date(f.created_at).toLocaleString("en-GB")}</p>
+        </article>`).join("") || '<p class="muted">No fees yet.</p>'}</div></section>
 
     <section class="panel"><h2>Messages from the website</h2>
       <div class="stack">${requests.map(r => `
@@ -777,10 +837,10 @@ function setupAdmin() {
     const b = e.target.closest("[data-verify]");
     if (!b) return;
     const verify = b.dataset.verify === "true";
-    if (!confirm(verify ? "Verify this welder? They will be able to see and apply for jobs and appear on the website." : "Revoke this welder's verification?")) return;
+    if (!confirm(verify ? "Verify this worker? They will be able to see and apply for jobs and appear on the website." : "Revoke this worker's verification?")) return;
     const { error } = await sb.rpc("set_welder_verified", { p_id: b.dataset.id, p_verified: verify });
     if (error) return toast(error.message, "err");
-    toast(verify ? "Welder verified." : "Verification revoked.");
+    toast(verify ? "Worker verified." : "Verification revoked.");
     renderAdmin();
   });
 }
