@@ -416,7 +416,7 @@ function payForJob(job) {
   });
   handler.openIframe();
 }
-const PAY_FUNCTION = "verify-payments";   // must match the function name in Supabase
+const PAY_FUNCTION = "smart-worker";   // must match the function name in Supabase
 
 async function verifyPayment(reference, jobId) {
   toast("Confirming your payment…");
