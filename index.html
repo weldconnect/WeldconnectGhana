@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://js.paystack.co https://*.paystack.com; style-src 'self' 'unsafe-inline' https://*.paystack.com; img-src 'self' data: blob: https://*.supabase.co https://*.paystack.com https://*.paystack.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.paystack.co https://*.paystack.com; frame-src https://checkout.paystack.com https://*.paystack.com https://*.paystack.co; object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WeldConnect | Find Skilled Workers in Accra &amp; Eastern Region</title>
-<meta name="description" content="WeldConnect connects clients in Greater Accra and the Eastern Region with verified welders, carpenters, masons, contractors and other artisans.">
+<title>WeldConnect | Find Skilled Workers in Ghana</title>
+<meta name="description" content="WeldConnect connects clients across Ghana with verified welders, carpenters, masons, contractors and other artisans.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -29,15 +31,16 @@
 <div id="view-home" class="view">
   <section class="hero">
     <div class="container">
-      <span class="eyebrow">Greater Accra &amp; Eastern Region</span>
+      <span class="eyebrow">All 16 regions of Ghana</span>
       <h1>Find a <em>verified artisan</em> for your job, fast.</h1>
       <p>WeldConnect links clients with welders, carpenters, masons, contractors and other artisans we have personally verified. Post your job for GH₵10, compare offers, and agree the work directly.</p>
       <div class="hero-cta">
         <a href="#/signup/client" class="btn btn-primary">Post a job</a>
         <a href="#/signup/welder" class="btn btn-ghost">I'm a worker</a>
       </div>
-      <form class="search" id="searchForm" onsubmit="return false">
+      <form class="search" id="searchForm">
         <select id="searchRegion" aria-label="Region"></select>
+        <input id="searchTown" type="search" maxlength="60" placeholder="Town or area" aria-label="Town or area">
         <select id="searchService" aria-label="Service type"></select>
         <button class="btn btn-primary" type="submit" id="searchBtn">Find workers</button>
       </form>
@@ -69,9 +72,9 @@
       <h2>From idea to finished job in five steps</h2>
       <div class="grid grid-3">
         <div class="card"><div class="step-num">1</div><h3>Post your job</h3><p>Create a free account, pay GH₵10 and post your job with budget and location.</p></div>
-        <div class="card"><div class="step-num">2</div><h3>Get offers</h3><p>Verified workers in your region pay GH₵10 to apply with their price and a message.</p></div>
+        <div class="card"><div class="step-num">2</div><h3>Get offers</h3><p>Verified workers in your region pay GH₵5 to apply with their price and a message.</p></div>
         <div class="card"><div class="step-num">3</div><h3>Choose a worker</h3><p>Compare skills, photos and price, then hire the worker you like.</p></div>
-        <div class="card"><div class="step-num">4</div><h3>Unlock the phone number</h3><p>Pay GH₵10 to unlock a phone number so you can talk and agree the details.</p></div>
+        <div class="card"><div class="step-num">4</div><h3>Unlock the phone number</h3><p>Pay GH₵5 to unlock a phone number so you can talk and agree the details.</p></div>
         <div class="card"><div class="step-num">5</div><h3>Get it done</h3><p>Agree payment directly with the worker. Mark the job done when finished.</p></div>
         <div class="card"><div class="step-num">✓</div><h3>Verified workers</h3><p>Every worker is checked by WeldConnect before they can see or apply for jobs.</p></div>
       </div>
@@ -86,6 +89,7 @@
       <div class="filters">
         <select id="dirRegion" aria-label="Filter by region"></select>
         <select id="dirService" aria-label="Filter by service"></select>
+        <input id="dirText" type="search" placeholder="Search by town, name or trade…" aria-label="Search workers">
       </div>
       <div class="grid grid-3" id="welderList"><p class="muted">Loading workers…</p></div>
     </div>
@@ -110,7 +114,7 @@
           <ul>
             <li>Create a profile that showcases your skills</li>
             <li>Once verified, apply for jobs in your region</li>
-            <li>GH₵10 to apply for a job; GH₵10 to unlock a client phone number</li>
+            <li>GH₵5 to apply for a job; GH₵5 to unlock a client phone number</li>
           </ul>
           <a href="#/signup/welder" class="btn btn-ghost">Join as a worker</a>
         </div>
@@ -128,7 +132,7 @@
           <li><strong>Phone:</strong> <a id="phoneLink" href="tel:+233531980487">+233 53 198 0487</a></li>
           <li><strong>WhatsApp:</strong> <a id="waLink" href="https://wa.me/233531980487">Chat with us</a></li>
           <li><strong>Email:</strong> <a id="emailLink" href="mailto:4260genius@gmail.com">4260genius@gmail.com</a></li>
-          <li><strong>Areas:</strong> Greater Accra &amp; Eastern Region, Ghana</li>
+          <li><strong>Areas:</strong> All regions of Ghana</li>
         </ul>
       </div>
       <form id="contactForm">
@@ -175,7 +179,7 @@
       </label>
       <div class="form-grid">
         <label>Full name <input type="text" name="full_name" required maxlength="100"></label>
-        <label>Phone (Mobile Money number) <input type="tel" name="phone" required placeholder="0531980487" pattern="[0-9+ ]{9,15}"></label>
+        <label>Phone (Mobile Money number) <input type="tel" name="phone" required placeholder="0531980487" pattern="\+?[0-9 ]{9,16}" maxlength="20" title="Digits only, e.g. 0531980487"></label>
         <label>Region <select name="region" id="regionSelect" required></select></label>
         <label>Town / area <input type="text" name="town" required maxlength="80" placeholder="e.g. Madina, Koforidua"></label>
       </div>
@@ -218,7 +222,7 @@
     <p class="muted">Last updated: December 2026</p>
 
     <h2>1. What WeldConnect is</h2>
-    <p>WeldConnect is an online platform that connects clients who need work done (welding, carpentry, masonry, building, plumbing and other trades) with workers in Greater Accra and the Eastern Region of Ghana. WeldConnect is not the employer of any worker and is not a party to the agreements between clients and workers.</p>
+    <p>WeldConnect is an online platform that connects clients who need work done (welding, carpentry, masonry, building, plumbing and other trades) with workers in Ghana. WeldConnect is not the employer of any worker and is not a party to the agreements between clients and workers.</p>
 
     <h2>2. Accounts</h2>
     <p>You must give true information when you sign up and keep your password private. You are responsible for what happens on your account. Welders must be verified by WeldConnect before they can see and apply for jobs. WeldConnect may refuse, suspend or remove any account, for example for false information or bad behaviour.</p>
@@ -227,7 +231,7 @@
     <p>Clients post jobs with a description, location and budget. Verified workers send offers with their own price. A client may hire one worker. Please describe jobs honestly and give workers the information they need.</p>
 
     <h2>4. Payments</h2>
-    <p>WeldConnect charges a fee of GH₵10 each time: (a) a client posts a job, (b) a worker applies for a job, and (c) a client or worker unlocks the other person's phone number for a job. Fees are paid through Paystack by Mobile Money or card, are for the service of connecting people, and are non-refundable once the action is completed. Payment for the work itself is agreed and made directly between client and worker. WeldConnect does not hold, collect or guarantee that payment. We advise written agreements and paying in stages.</p>
+    <p>WeldConnect charges a fee of GH₵10 each time: (a) GH₵10 when a client posts a job, (b) GH₵5 when a worker applies for a job, and (c) GH₵5 when a client or worker unlocks the other person's phone number for a job. Fees are paid through Paystack by Mobile Money or card, are for the service of connecting people, and are non-refundable once the action is completed. Payment for the work itself is agreed and made directly between client and worker. WeldConnect does not hold, collect or guarantee that payment. We advise written agreements and paying in stages.</p>
 
     <h2>5. Completing a job and problems</h2>
     <p>The client may mark a job as done once the work is finished. If there is a problem, contact WeldConnect on the number or email below and we will try to help, but we cannot force payment or workmanship. If you were charged a fee but your job, offer or unlock did not appear, contact us with your payment reference and we will fix it.</p>
@@ -262,7 +266,7 @@
     <h2>3. Who can see it</h2>
     <ul>
       <li>Verified workers appear publicly with their name, area, skills, bio and photos. Their phone number is not shown publicly.</li>
-      <li>A client and a worker see each other's phone number only after they pay the GH₵10 unlock fee for that job.</li>
+      <li>A client and a worker see each other's phone number only after they pay the GH₵5 unlock fee for that job.</li>
       <li>WeldConnect's administrators can see account details so we can verify welders and help with problems.</li>
     </ul>
 
@@ -284,13 +288,13 @@
 <footer>
   <div class="container foot">
     <div>© <span id="year"></span> WeldConnect. All rights reserved.</div>
-    <div>Greater Accra &amp; Eastern Region · +233 53 198 0487</div>
+    <div>Serving all of Ghana · +233 53 198 0487</div>
     <div><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></div>
   </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
-<script src="script.js?v=9"></script>
+<script src="script.js?v=11"></script>
 </body>
 </html>
