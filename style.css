@@ -209,3 +209,12 @@ footer a{text-decoration:underline}
 
 .cslot{margin-top:12px}
 .cslot p{margin:0}
+
+/* stage 1: ratings, search, links */
+.filters input[type=search]{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:11px 14px;border-radius:10px;font:inherit;min-width:0;flex:1 1 180px}
+.stars{color:#ffb020;font-weight:700;letter-spacing:1px}
+.review{border-top:1px solid var(--line);padding:10px 0}
+.review p{margin:4px 0}
+.revbox{margin-top:10px}
+.link-btn{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:.85rem;cursor:pointer;padding:4px 0}
+.link-btn:hover{color:#ff8f8f}
