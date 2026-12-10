@@ -12,15 +12,21 @@ const CFG = {
   PAYSTACK_PUBLIC_KEY: "pk_test_7837f75b1ce6f4370c8c4e47c1c3c440ae87d2e1",
 
   CONTACT: { phone: "+233 53 198 0487", whatsapp: "233531980487", email: "4260genius@gmail.com" },
-  REGIONS: ["Greater Accra", "Eastern"],
+  REGIONS: ["Ahafo", "Ashanti", "Bono", "Bono East", "Central", "Eastern", "Greater Accra", "North East", "Northern", "Oti", "Savannah", "Upper East", "Upper West", "Volta", "Western", "Western North"],
   SERVICES: [
     "Gates & fences", "Structural steel", "Metal fabrication", "Pipe welding", "Custom / artistic work",
     "Carpentry & furniture", "Masonry & bricklaying", "Building contractor", "Plumbing", "Electrical work",
     "Painting & finishing", "Tiling & flooring", "Roofing & ceiling", "Repairs & maintenance", "Other artisan work"
   ],
-  FEE_GHS: 10   // fee to post a job, to apply for a job, and to unlock a phone number
+  FEES: { post_job: 10, apply: 5, unlock: 5 }   // GH₵ — must match smart-worker function
 };
 /* ------------------------------------------------------ */
+
+// Clickjacking protection: refuse to run inside someone else's page
+if (window.top !== window.self) {
+  document.documentElement.style.display = "none";
+  try { window.top.location = window.self.location; } catch (e) {}
+}
 
 const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 
@@ -88,6 +94,11 @@ function photoStrip(urls) {
   if (!urls || !urls.length) return "";
   return `<div class="strip">${urls.map(u => `<img src="${esc(u)}" alt="Work photo" loading="lazy" data-lightbox="${esc(u)}">`).join("")}</div>`;
 }
+function stars(avg, count) {
+  if (!count) return '<span class="muted small">No reviews yet</span>';
+  return `<span class="stars">★ ${esc(avg)}</span> <span class="muted small">(${esc(count)} review${count == 1 ? "" : "s"})</span>`;
+}
+
 function openLightbox(url) {
   const box = document.createElement("div");
   box.className = "lightbox";
@@ -168,16 +179,21 @@ async function loadWelders() {
   if ($("dirService").value) q = q.contains("skills", [$("dirService").value]);
   const { data, error } = await q;
   if (error) { list.innerHTML = '<p class="muted">Could not load welders right now. Please try again later.</p>'; return; }
-  if (!data.length) { list.innerHTML = '<p class="muted">No verified workers match this filter yet. New welders are joining soon.</p>'; return; }
-  list.innerHTML = data.map(w => `
+  const term = ($("dirText").value || "").trim().toLowerCase();
+  const rows = term ? data.filter(w => [w.full_name, w.town, w.bio, (w.skills || []).join(" ")].join(" ").toLowerCase().includes(term)) : data;
+  if (!rows.length) { list.innerHTML = '<p class="muted">No verified workers match this filter yet. New workers are joining soon.</p>'; return; }
+  list.innerHTML = rows.map(w => `
     <article class="card welder">
       <div class="who">${avatarHtml(w.avatar_url, w.full_name)}<div>
         <h3>${esc(w.full_name)}</h3><span class="badge b-paid">✓ Verified</span></div></div>
       <p class="muted">📍 ${esc(w.town ? w.town + ", " : "")}${esc(w.region || "")}${w.experience_years ? " · " + esc(w.experience_years) + " yrs experience" : ""}</p>
+      <p>${stars(w.avg_rating, w.review_count)}</p>
       ${photoStrip(w.photos)}
       <div class="chips">${(w.skills || []).map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div>
       ${w.bio ? `<p>${esc(w.bio)}</p>` : ""}
-      <a class="btn btn-ghost sm" href="#/signup/client">Post a job</a>
+      <div class="actions"><a class="btn btn-ghost sm" href="#/signup/client">Post a job</a>
+        ${w.review_count ? `<button class="btn btn-ghost sm" data-reviews="${esc(w.id)}">See reviews</button>` : ""}</div>
+      <div class="revbox"></div>
     </article>`).join("");
 }
 
@@ -196,7 +212,20 @@ function setupHome() {
 
   $("dirRegion").addEventListener("change", loadWelders);
   $("dirService").addEventListener("change", loadWelders);
+  $("dirText").addEventListener("input", loadWelders);
+  $("welderList").addEventListener("click", async e => {
+    const b = e.target.closest("[data-reviews]");
+    if (!b) return;
+    const box = b.closest("article").querySelector(".revbox");
+    if (box.innerHTML) { box.innerHTML = ""; return; }
+    const { data, error } = await sb.rpc("get_reviews", { p_worker: b.dataset.reviews });
+    if (error) return toast(error.message, "err");
+    box.innerHTML = data.map(r => `<div class="review"><span class="stars">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
+      ${r.comment ? `<p>${esc(r.comment)}</p>` : ""}<p class="muted small">${esc(r.reviewer)} · ${new Date(r.created_at).toLocaleDateString("en-GB")}</p></div>`).join("");
+  });
+  $("searchForm").addEventListener("submit", e => e.preventDefault());
   $("searchBtn").addEventListener("click", () => {
+    $("dirText").value = $("searchTown").value.trim();
     $("dirRegion").value = $("searchRegion").value;
     $("dirService").value = $("searchService").value;
     loadWelders();
@@ -311,7 +340,7 @@ function setupAuth() {
 
 /* ===================== DASHBOARD (clients + welders) ===================== */
 const dashApp = $("dashApp");
-let me = null, profile = null, wp = null, myPhotos = [], unlocked = new Set();
+let me = null, profile = null, wp = null, myPhotos = [], unlocked = new Set(), reviewed = new Set(), notes = [];
 const jobsById = new Map();
 
 const STATUS = {
@@ -342,10 +371,30 @@ async function initDashboard() {
     const ul = await sb.from("fee_payments").select("job_id, target_id").eq("user_id", me.id).eq("kind", "unlock");
     (ul.data || []).forEach(r => unlocked.add(r.job_id + ":" + r.target_id));
   }
+  reviewed = new Set();
+  if (profile.role === "client") {
+    const rv = await sb.from("reviews").select("job_id").eq("reviewer_id", me.id);
+    (rv.data || []).forEach(r => reviewed.add(r.job_id));
+  }
   await renderDash();
 }
 
+async function loadNotes() {
+  notes = [];
+  if (profile.role === "admin") return;
+  const { data } = await sb.from("notifications").select("*").eq("user_id", me.id).order("created_at", { ascending: false }).limit(15);
+  notes = data || [];
+}
+function notesView() {
+  if (!notes.length) return "";
+  const unread = notes.filter(n => !n.read).length;
+  return `<section class="card panel"><div class="row"><h2>🔔 Notifications${unread ? ` <span class="badge b-assigned">${unread} new</span>` : ""}</h2>
+    ${unread ? '<button class="btn btn-ghost sm" data-action="mark-read">Mark all read</button>' : ""}</div>
+    <div class="stack">${notes.slice(0, 8).map(n => `<p class="${n.read ? "muted" : ""}">${n.read ? "" : "● "}${esc(n.message)} <span class="muted small">${new Date(n.created_at).toLocaleString("en-GB")}</span></p>`).join("")}</div></section>`;
+}
+
 async function renderDash() {
+  await loadNotes();
   const roleLine = { client: "Client account", welder: "Worker account", admin: "Administrator" }[profile.role];
   const head = `
     <div class="dash-head">
@@ -357,13 +406,13 @@ async function renderDash() {
     body = `<section class="card panel"><h2>Admin</h2><p class="muted">Verify workers, read messages and track fees.</p><a class="btn btn-primary" href="#/admin">Open admin panel</a></section>`;
   } else if (profile.role === "client") body = await clientView();
   else body = await welderView();
-  dashApp.innerHTML = head + pendingBanner() + body + mediaView() + profileView();
+  dashApp.innerHTML = head + pendingBanner() + notesView() + body + mediaView() + profileView();
 }
 
 function contactBtn(jobId, targetId, whose) {
   return unlocked.has(jobId + ":" + targetId)
     ? `<button class="btn btn-ghost sm" data-action="show-contact" data-job="${esc(jobId)}" data-target="${esc(targetId)}">Show phone number</button>`
-    : `<button class="btn btn-primary sm" data-action="unlock" data-job="${esc(jobId)}" data-target="${esc(targetId)}">Unlock ${esc(whose)} phone · GH₵ ${CFG.FEE_GHS}</button>`;
+    : `<button class="btn btn-primary sm" data-action="unlock" data-job="${esc(jobId)}" data-target="${esc(targetId)}">Unlock ${esc(whose)} phone · GH₵ ${CFG.FEES.unlock}</button>`;
 }
 
 async function clientView() {
@@ -381,8 +430,8 @@ async function clientView() {
         <label>Region <select name="region">${regionOptions(profile.region)}</select></label>
         <label>Town / area <input name="town" required maxlength="80" value="${esc(profile.town || "")}"></label>
         <label class="full">Describe the work <textarea name="description" required maxlength="1500" placeholder="Sizes, materials, timeline, anything the worker should know"></textarea></label>
-        <p class="muted small full">Posting a job costs GH₵ ${CFG.FEE_GHS}. You pay with Mobile Money or card, then your job goes live straight away.</p>
-        <div class="full"><button class="btn btn-primary" type="submit">Pay GH₵ ${CFG.FEE_GHS} &amp; post job</button></div>
+        <p class="muted small full">Posting a job costs GH₵ ${CFG.FEES.post_job}. You pay with Mobile Money or card, then your job goes live straight away.</p>
+        <div class="full"><button class="btn btn-primary" type="submit">Pay GH₵ ${CFG.FEES.post_job} &amp; post job</button></div>
       </form>
     </section>`;
 
@@ -390,7 +439,8 @@ async function clientView() {
     let actions = "";
     if (j.status === "open") actions = `<button class="btn btn-ghost sm" data-action="view-apps" data-id="${j.id}">View offers</button><button class="btn btn-ghost sm" data-action="cancel-job" data-id="${j.id}">Cancel</button>`;
     else if (j.status === "assigned" || j.status === "paid") actions = `<button class="btn btn-ghost sm" data-action="view-apps" data-id="${j.id}">View offers</button><button class="btn btn-primary sm" data-action="complete-job" data-id="${j.id}">Mark job done</button><button class="btn btn-ghost sm" data-action="cancel-job" data-id="${j.id}">Cancel</button>`;
-    else if (j.status === "completed") actions = `<button class="btn btn-ghost sm" data-action="view-apps" data-id="${j.id}">View offers</button>`;
+    else if (j.status === "completed") actions = `<button class="btn btn-ghost sm" data-action="view-apps" data-id="${j.id}">View offers</button>` +
+      (reviewed.has(j.id) ? '<span class="badge b-paid">Reviewed</span>' : `<button class="btn btn-primary sm" data-action="review-form" data-id="${j.id}">Rate the worker</button>`);
     return `
       <article class="card job">
         <div class="row"><h3>${esc(j.title)}</h3>${badge(j.status)}</div>
@@ -416,13 +466,13 @@ async function welderView() {
   const applied = new Set(apps.map(a => a.job_id));
 
   const jobCards = jobs.map(j => `
-    <article class="card job" data-region="${esc(j.region)}">
+    <article class="card job" data-region="${esc(j.region)}" data-service="${esc(j.service)}" data-text="${esc([j.title, j.description, j.town].join(" ").toLowerCase())}">
       <div class="row"><h3>${esc(j.title)}</h3><strong>${money(j.budget)}</strong></div>
       <p class="muted">${esc(j.service)} · ${esc(j.town)}, ${esc(j.region)}</p>
       <p>${esc(j.description)}</p>
       <div class="actions">${applied.has(j.id)
         ? '<span class="badge b-pending">Applied</span>'
-        : `<button class="btn btn-primary sm" data-action="apply-form" data-id="${j.id}" data-budget="${j.budget}">Apply · GH₵ ${CFG.FEE_GHS}</button>`}</div>
+        : `<button class="btn btn-primary sm" data-action="apply-form" data-id="${j.id}" data-budget="${j.budget}">Apply · GH₵ ${CFG.FEES.apply}</button>`}</div>
       <div class="extra"></div>
     </article>`).join("") || '<p class="muted">No open jobs right now. Check back soon.</p>';
 
@@ -435,6 +485,7 @@ async function welderView() {
         <div class="row"><h3>${esc(j ? j.title : "Job no longer available")}</h3>${badge(a.status)}</div>
         <p class="muted">Your price ${money(a.price)}${j ? " · " + esc(j.town) + ", " + esc(j.region) : ""}</p>
         ${info}${slot}
+        ${(j && j.client_id) ? `<div class="actions"><button class="link-btn" data-action="report" data-target="${esc(j.client_id)}" data-job="${esc(j.id)}">Report this client</button></div>` : ""}
       </article>`;
   }).join("") || '<p class="muted">You have not applied for any jobs yet.</p>';
 
@@ -442,6 +493,10 @@ async function welderView() {
     <section class="panel">
       <div class="row"><h2>Open jobs</h2>
         <select id="jobRegion" aria-label="Filter by region"><option value="">All regions</option>${regionOptions(profile.region)}</select>
+      </div>
+      <div class="filters">
+        <input id="jobText" type="search" placeholder="Search jobs or town…" aria-label="Search jobs">
+        <select id="jobService" aria-label="Filter by trade"><option value="">All trades</option>${serviceOptions()}</select>
       </div>
       <div class="stack" id="jobList">${jobCards}</div>
     </section>
@@ -502,7 +557,7 @@ function payFee(kind, payload, onDone) {
   const handler = PaystackPop.setup({
     key: CFG.PAYSTACK_PUBLIC_KEY,
     email: me.email,
-    amount: Math.round(CFG.FEE_GHS * 100),   // pesewas
+    amount: Math.round(CFG.FEES[kind] * 100),   // pesewas
     currency: "GHS",
     ref,
     metadata: { kind },
@@ -555,7 +610,7 @@ function getPending() {
 function pendingBanner() {
   const p = getPending();
   if (!p) return "";
-  return `<div class="banner"><strong>We received your GH₵ ${CFG.FEE_GHS} payment but the last step did not finish.</strong>
+  return `<div class="banner"><strong>We received your GH₵ ${CFG.FEES[p.kind]} payment but the last step did not finish.</strong>
     Tap Retry. You will not be charged again. (Ref ${esc(p.reference)})
     <div class="actions"><button class="btn btn-primary sm" data-action="retry-pending">Retry now</button>
     <button class="btn btn-ghost sm" data-action="dismiss-pending">Dismiss</button></div></div>`;
@@ -600,12 +655,14 @@ function setupDashboard() {
         return `
         <div class="offer">
           <div class="row"><div class="who">${avatarHtml(a.avatar_url, a.full_name)}<strong>${esc(a.full_name)}</strong></div><strong>${money(a.price)}</strong></div>
+          <p>${stars(a.avg_rating, a.review_count)}</p>
           ${photoStrip(a.photos)}
           <p class="muted">${esc(a.town || "")}, ${esc(a.region || "")} · ${esc(a.experience_years ?? "?")} yrs · ${esc((a.skills || []).join(", "))}</p>
           ${a.bio ? `<p>${esc(a.bio)}</p>` : ""}
           ${a.message ? `<p>“${esc(a.message)}”</p>` : ""}
           <div class="actions">${canHire ? `<button class="btn btn-primary sm" data-action="accept" data-id="${a.id}">Hire this worker</button>` : badge(a.status)}</div>
           <div class="cslot">${contactBtn(id, a.welder_id, "worker's")}</div>
+          <div class="actions"><button class="link-btn" data-action="report" data-target="${esc(a.welder_id)}" data-job="${esc(id)}">Report this worker</button></div>
         </div>`;
       }).join("") : '<p class="muted">No offers yet. Verified workers in your region will respond soon.</p>';
       return;
@@ -632,7 +689,7 @@ function setupDashboard() {
 
     if (act === "unlock") {
       const job = b.dataset.job, target = b.dataset.target;
-      if (!confirm("Unlock this phone number for GH₵ " + CFG.FEE_GHS + "?")) return;
+      if (!confirm("Unlock this phone number for GH₵ " + CFG.FEES.unlock + "?")) return;
       const slot = b.closest(".cslot");
       payFee("unlock", { job_id: job, target_id: target }, async () => {
         if (slot && slot.isConnected) await showContactInto(slot, job, target); else await renderDash();
@@ -640,6 +697,28 @@ function setupDashboard() {
       return;
     }
     if (act === "show-contact") { await showContactInto(b.closest(".cslot"), b.dataset.job, b.dataset.target); return; }
+
+    if (act === "mark-read") {
+      await sb.from("notifications").update({ read: true }).eq("user_id", me.id).eq("read", false);
+      return renderDash();
+    }
+    if (act === "report") {
+      const reason = prompt("What is the problem? (a few words are enough)");
+      if (!reason || reason.trim().length < 3) return;
+      const { error } = await sb.rpc("report_user", { p_target: b.dataset.target, p_job_id: b.dataset.job || null, p_reason: reason.trim() });
+      return error ? toast(error.message, "err") : toast("Thank you. We received your report and will look into it.");
+    }
+    if (act === "review-form") {
+      const box = extraOf(b);
+      box.innerHTML = `
+        <form data-form="review" data-job="${esc(id)}" class="offer form-grid">
+          <label>Rating <select name="rating"><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Good</option><option value="3">★★★ Okay</option><option value="2">★★ Poor</option><option value="1">★ Very bad</option></select></label>
+          <span></span>
+          <label class="full">Comment (optional) <textarea name="comment" maxlength="600" placeholder="How was the work and the worker?"></textarea></label>
+          <div class="full"><button class="btn btn-primary sm" type="submit">Send review</button></div>
+        </form>`;
+      b.hidden = true; return;
+    }
 
     if (act === "retry-pending") {
       const p = getPending();
@@ -659,8 +738,8 @@ function setupDashboard() {
           <label>Your price (GH₵) <input name="price" type="number" min="1" step="0.01" required value="${esc(b.dataset.budget)}"></label>
           <span></span>
           <label class="full">Message to the client <textarea name="message" maxlength="600" placeholder="Tell the client why you are the right worker and how soon you can start"></textarea></label>
-          <p class="muted small full">Applying costs GH₵ ${CFG.FEE_GHS}, paid with Mobile Money or card.</p>
-          <div class="full"><button class="btn btn-primary sm" type="submit">Pay GH₵ ${CFG.FEE_GHS} &amp; send offer</button></div>
+          <p class="muted small full">Applying costs GH₵ ${CFG.FEES.apply}, paid with Mobile Money or card.</p>
+          <div class="full"><button class="btn btn-primary sm" type="submit">Pay GH₵ ${CFG.FEES.apply} &amp; send offer</button></div>
         </form>`;
       b.hidden = true;
     }
@@ -703,12 +782,16 @@ function setupDashboard() {
       }
       return;
     }
-    if (e.target.id === "jobRegion") {
-      document.querySelectorAll("#jobList .job").forEach(card => {
-        card.hidden = e.target.value && card.dataset.region !== e.target.value;
-      });
-    }
+    if (e.target.id === "jobRegion" || e.target.id === "jobService") applyJobFilter();
   });
+  dashApp.addEventListener("input", e => { if (e.target.id === "jobText") applyJobFilter(); });
+  function applyJobFilter() {
+    const r = ($("jobRegion") || {}).value || "", sv = ($("jobService") || {}).value || "";
+    const t = (($("jobText") || {}).value || "").trim().toLowerCase();
+    document.querySelectorAll("#jobList .job").forEach(card => {
+      card.hidden = (r && card.dataset.region !== r) || (sv && card.dataset.service !== sv) || (t && !card.dataset.text.includes(t));
+    });
+  }
 
   dashApp.addEventListener("submit", async e => {
     const f = e.target.closest("[data-form]");
@@ -730,6 +813,13 @@ function setupDashboard() {
         payFee("post_job", { job });
         btn.disabled = false;
         return;
+      }
+      if (kind === "review") {
+        const { error } = await sb.rpc("leave_review", { p_job_id: f.dataset.job, p_rating: Number(fd.get("rating")), p_comment: (fd.get("comment") || "").trim() });
+        if (error) throw error;
+        reviewed.add(f.dataset.job);
+        toast("Thank you for your review!");
+        return renderDash();
       }
       if (kind === "apply") {
         const price = Number(fd.get("price"));
@@ -777,12 +867,14 @@ async function initAdmin() {
 }
 
 async function renderAdmin() {
-  const [wRes, rRes, pRes, phRes] = await Promise.all([
+  const [wRes, rRes, pRes, phRes, repRes] = await Promise.all([
     sb.from("welder_profiles").select("*, profiles(full_name, phone, region, town)").order("created_at", { ascending: false }),
     sb.from("requests").select("*").order("created_at", { ascending: false }).limit(50),
     sb.from("fee_payments").select("*, user:profiles!fee_payments_user_id_fkey(full_name, phone), job:jobs(title)").order("created_at", { ascending: false }).limit(200),
-    sb.from("welder_photos").select("welder_id, url").order("created_at")
+    sb.from("welder_photos").select("welder_id, url").order("created_at"),
+    sb.from("reports").select("*, reporter:profiles!reports_reporter_id_fkey(full_name, phone), target:profiles!reports_target_id_fkey(full_name, phone), job:jobs(title)").order("created_at", { ascending: false }).limit(50)
   ]);
+  const reportsList = repRes.data || [];
   const photosOf = {};
   (phRes.data || []).forEach(x => { (photosOf[x.welder_id] = photosOf[x.welder_id] || []).push(x.url); });
   const welders = wRes.data || [], requests = rRes.data || [], fees = pRes.data || [];
@@ -822,6 +914,14 @@ async function renderAdmin() {
           <p class="muted">${esc(f.user ? f.user.full_name : "")} · ${f.user ? `<a href="tel:${esc(f.user.phone)}">${esc(f.user.phone)}</a>` : ""}</p>
           <p class="muted small">${f.job ? esc(f.job.title) + " · " : ""}Ref ${esc(f.reference)} · ${new Date(f.created_at).toLocaleString("en-GB")}</p>
         </article>`).join("") || '<p class="muted">No fees yet.</p>'}</div></section>
+
+    <section class="panel"><h2>Reports (${reportsList.length})</h2>
+      <div class="stack">${reportsList.map(r => `
+        <article class="card job">
+          <div class="row"><h3>${esc(r.target ? r.target.full_name : "User")}</h3><span class="badge b-cancelled">Reported</span></div>
+          <p>${esc(r.reason)}</p>
+          <p class="muted small">Target: ${r.target ? `<a href="tel:${esc(r.target.phone)}">${esc(r.target.phone)}</a>` : ""} · By ${esc(r.reporter ? r.reporter.full_name : "")} ${r.reporter ? `<a href="tel:${esc(r.reporter.phone)}">${esc(r.reporter.phone)}</a>` : ""}${r.job ? " · Job: " + esc(r.job.title) : ""} · ${new Date(r.created_at).toLocaleString("en-GB")}</p>
+        </article>`).join("") || '<p class="muted">No reports.</p>'}</div></section>
 
     <section class="panel"><h2>Messages from the website</h2>
       <div class="stack">${requests.map(r => `
