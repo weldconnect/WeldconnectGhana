@@ -255,3 +255,42 @@ footer a{text-decoration:underline;color:#fff}
 .wbody .bio{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .wbody .avatar{margin-top:-34px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .wbody .who{align-items:flex-end}
+
+/* ---------- Job feed (home) ---------- */
+:root{--bg:#eef7f1;--bg-alt:#e0efe5;--green:#0b3d2e;--green-2:#12915a;--gold:#ffc107}
+.hero{padding:56px 0 44px}
+.hero h1{font-size:clamp(2rem,6vw,3.2rem)}
+.hero p{margin:14px 0 22px}
+.browse{padding:28px 0 40px}
+.tabs2{display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px;margin-bottom:14px;max-width:360px}
+.tabs2 button{flex:1;border:0;background:none;padding:11px;border-radius:999px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer;min-height:44px}
+.tabs2 button.on{background:var(--green);color:#fff}
+.bigsearch{display:block;width:100%;padding:15px 18px;border:2px solid var(--green);border-radius:16px;font:inherit;font-size:1.02rem;background:#fff;color:var(--text);color-scheme:light}
+.bigsearch:focus{outline:3px solid rgba(18,145,90,.3)}
+.browse .filters{margin-top:12px}
+.browse .filters select{flex:1 1 150px}
+.quick.light{margin-top:14px}
+.quick.light .qchip{background:#fff;border:1px solid var(--line);color:var(--text)}
+.quick.light .qchip.on{background:var(--green);border-color:var(--green);color:#fff}
+.quick.light .qchip:hover{background:#f3fbf6}
+.quick.light .qchip.on:hover{background:var(--green)}
+#browseNote{margin:12px 2px 4px}
+.feed{display:grid;gap:16px;margin-top:10px}
+#welderList{margin-top:16px}
+.jcard{padding:20px;border-radius:20px}
+.jcard:hover{transform:none}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tag{display:inline-block;border-radius:10px;padding:5px 12px;font-size:.78rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.tag-service{background:#fff1d6;color:#8a5200}
+.tag-count{background:#dff5e8;color:#0b6b3a;text-transform:none;letter-spacing:0;font-size:.85rem}
+.jcard h3{font-size:1.3rem;margin-bottom:6px}
+.jcard .meta{color:var(--muted);font-size:.9rem}
+.jcard .desc{margin:10px 0 14px;color:var(--muted)}
+.jbtns{display:grid;gap:10px}
+.btn-dark,.btn-gold{display:block;width:100%;text-align:center;border-radius:14px;padding:15px 18px;font-weight:800;font-size:1rem;border:0;cursor:pointer;min-height:50px}
+.btn-dark{background:var(--green);color:#fff}
+.btn-dark:hover{background:#0f5a43}
+.btn-gold{background:var(--gold);color:#2a1d00}
+.btn-gold:hover{background:#ffcd38}
+.secure{margin-top:12px;font-size:.85rem;color:#12915a;font-weight:600}
+.jcard .cslot:not(:empty){margin-top:12px;padding:12px;background:#f3fbf6;border-radius:12px}
