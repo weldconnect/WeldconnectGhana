@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#0b6b3a">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://js.paystack.co https://*.paystack.com; style-src 'self' 'unsafe-inline' https://*.paystack.com; img-src 'self' data: blob: https://*.supabase.co https://*.paystack.com https://*.paystack.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.paystack.co https://*.paystack.com; frame-src https://checkout.paystack.com https://*.paystack.com https://*.paystack.co; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://js.paystack.co https://*.paystack.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://*.paystack.com; img-src 'self' data: blob: https://*.supabase.co https://*.paystack.com https://*.paystack.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.paystack.co https://*.paystack.com; frame-src https://challenges.cloudflare.com https://checkout.paystack.com https://*.paystack.com https://*.paystack.co; object-src 'none'; base-uri 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WeldConnect | Find Skilled Workers in Ghana</title>
@@ -170,6 +170,7 @@
       <h2>Welcome back</h2>
       <label>Email <input type="email" name="email" required autocomplete="email"></label>
       <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+      <div class="cf-slot" data-for="login"></div>
       <button class="btn btn-primary" type="submit">Log in</button>
       <a href="#" id="forgotLink" class="muted small">Forgot password?</a>
     </form>
@@ -203,6 +204,7 @@
       <label>Email <input type="email" name="email" required autocomplete="email"></label>
       <label>Password (at least 8 characters) <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
       <p class="muted small">By creating an account you agree to our <a href="#/terms" style="text-decoration:underline">Terms</a> and <a href="#/privacy" style="text-decoration:underline">Privacy Policy</a>.</p>
+      <div class="cf-slot" data-for="signup"></div>
       <button class="btn btn-primary" type="submit">Create account</button>
     </form>
 
@@ -301,6 +303,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
-<script src="script.js?v=14"></script>
+<script src="script.js?v=15"></script>
 </body>
 </html>
