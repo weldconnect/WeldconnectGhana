@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0b6b3a">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://js.paystack.co https://*.paystack.com; style-src 'self' 'unsafe-inline' https://*.paystack.com; img-src 'self' data: blob: https://*.supabase.co https://*.paystack.com https://*.paystack.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.paystack.co https://*.paystack.com; frame-src https://checkout.paystack.com https://*.paystack.com https://*.paystack.co; object-src 'none'; base-uri 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,6 +45,10 @@
         <select id="searchService" aria-label="Service type"></select>
         <button class="btn btn-primary" type="submit" id="searchBtn">Find workers</button>
       </form>
+      <div class="quick" id="quickChips" aria-label="Popular trades"></div>
+      <ul class="trust">
+        <li>✓ Every worker verified</li><li>📍 All 16 regions</li><li>💬 GH₵5 to unlock a phone number</li>
+      </ul>
     </div>
   </section>
 
@@ -74,7 +79,7 @@
         <div class="card"><div class="step-num">1</div><h3>Post your job</h3><p>Create a free account, pay GH₵10 and post your job with budget and location.</p></div>
         <div class="card"><div class="step-num">2</div><h3>Get offers</h3><p>Verified workers in your region pay GH₵5 to apply with their price and a message.</p></div>
         <div class="card"><div class="step-num">3</div><h3>Choose a worker</h3><p>Compare skills, photos and price, then hire the worker you like.</p></div>
-        <div class="card"><div class="step-num">4</div><h3>Unlock the phone number</h3><p>Pay GH₵5 to unlock a phone number so you can talk and agree the details.</p></div>
+        <div class="card"><div class="step-num">4</div><h3>Unlock the phone number</h3><p>Pay GH₵5 to unlock a phone number so you can call or WhatsApp and agree the details.</p></div>
         <div class="card"><div class="step-num">5</div><h3>Get it done</h3><p>Agree payment directly with the worker. Mark the job done when finished.</p></div>
         <div class="card"><div class="step-num">✓</div><h3>Verified workers</h3><p>Every worker is checked by WeldConnect before they can see or apply for jobs.</p></div>
       </div>
@@ -84,8 +89,8 @@
   <section id="welders">
     <div class="container">
       <span class="eyebrow">Verified workers</span>
-      <h2>Meet workers near you</h2>
-      <p class="lead">Every worker listed here has been verified by WeldConnect. Post a job to get offers from them.</p>
+      <h2>Find workers near you</h2>
+      <p class="lead">Search by region, town or trade. Every worker here is verified by WeldConnect. Create a free account and pay GH₵5 to unlock a worker's phone number, or post a job and let workers come to you.</p>
       <div class="filters">
         <select id="dirRegion" aria-label="Filter by region"></select>
         <select id="dirService" aria-label="Filter by service"></select>
@@ -231,7 +236,7 @@
     <p>Clients post jobs with a description, location and budget. Verified workers send offers with their own price. A client may hire one worker. Please describe jobs honestly and give workers the information they need.</p>
 
     <h2>4. Payments</h2>
-    <p>WeldConnect charges a fee of GH₵10 each time: (a) GH₵10 when a client posts a job, (b) GH₵5 when a worker applies for a job, and (c) GH₵5 when a client or worker unlocks the other person's phone number for a job. Fees are paid through Paystack by Mobile Money or card, are for the service of connecting people, and are non-refundable once the action is completed. Payment for the work itself is agreed and made directly between client and worker. WeldConnect does not hold, collect or guarantee that payment. We advise written agreements and paying in stages.</p>
+    <p>WeldConnect charges a fee of GH₵10 each time: (a) GH₵10 when a client posts a job, (b) GH₵5 when a worker applies for a job, and (c) GH₵5 when a client or worker unlocks the other person's phone number for a job, and (d) GH₵5 when a client unlocks a worker's phone number from the worker list. Fees are paid through Paystack by Mobile Money or card, are for the service of connecting people, and are non-refundable once the action is completed. Payment for the work itself is agreed and made directly between client and worker. WeldConnect does not hold, collect or guarantee that payment. We advise written agreements and paying in stages.</p>
 
     <h2>5. Completing a job and problems</h2>
     <p>The client may mark a job as done once the work is finished. If there is a problem, contact WeldConnect on the number or email below and we will try to help, but we cannot force payment or workmanship. If you were charged a fee but your job, offer or unlock did not appear, contact us with your payment reference and we will fix it.</p>
@@ -266,7 +271,7 @@
     <h2>3. Who can see it</h2>
     <ul>
       <li>Verified workers appear publicly with their name, area, skills, bio and photos. Their phone number is not shown publicly.</li>
-      <li>A client and a worker see each other's phone number only after they pay the GH₵5 unlock fee for that job.</li>
+      <li>A client and a worker see each other's phone number only after they pay the GH₵5 unlock fee (for a job, or from the worker list).</li>
       <li>WeldConnect's administrators can see account details so we can verify welders and help with problems.</li>
     </ul>
 
@@ -295,6 +300,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
-<script src="script.js?v=11"></script>
+<script src="script.js?v=13"></script>
 </body>
 </html>
