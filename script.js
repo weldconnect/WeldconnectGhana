@@ -18,6 +18,7 @@ const CFG = {
     "Carpentry & furniture", "Masonry & bricklaying", "Building contractor", "Plumbing", "Electrical work",
     "Painting & finishing", "Tiling & flooring", "Roofing & ceiling", "Repairs & maintenance", "Other artisan work"
   ],
+  TURNSTILE_SITE_KEY: "",   // Cloudflare Turnstile site key (public). Leave empty to switch the check off.
   FEES: { post_job: 10, apply: 5, unlock: 5, unlock_worker: 5 }   // GH₵ — must match smart-worker function
 };
 /* ------------------------------------------------------ */
@@ -418,7 +419,41 @@ async function enterAuth(name, arg) {
   if (await getUser()) location.hash = "#/dashboard";
 }
 
+/* ---- Bot check (Cloudflare Turnstile), only active when a site key is set ---- */
+const captchaTokens = {}, captchaIds = {};
+function setupCaptcha() {
+  if (!CFG.TURNSTILE_SITE_KEY) return;
+  const go = () => document.querySelectorAll(".cf-slot").forEach(el => {
+    const name = el.dataset.for;
+    if (captchaIds[name] !== undefined) return;
+    captchaIds[name] = window.turnstile.render(el, {
+      sitekey: CFG.TURNSTILE_SITE_KEY,
+      callback: t => { captchaTokens[name] = t; },
+      "expired-callback": () => { captchaTokens[name] = ""; },
+      "error-callback": () => { captchaTokens[name] = ""; }
+    });
+  });
+  if (window.turnstile) return go();
+  const sc = document.createElement("script");
+  sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  sc.async = true; sc.onload = go;
+  document.head.appendChild(sc);
+}
+function captchaOpt(name) {
+  if (!CFG.TURNSTILE_SITE_KEY) return {};
+  return { captchaToken: captchaTokens[name] || "" };
+}
+function captchaDone(name) {
+  if (!CFG.TURNSTILE_SITE_KEY || captchaIds[name] === undefined) return;
+  captchaTokens[name] = "";
+  try { window.turnstile.reset(captchaIds[name]); } catch (e) {}
+}
+function captchaMissing(name) {
+  return CFG.TURNSTILE_SITE_KEY && !captchaTokens[name];
+}
+
 function setupAuth() {
+  setupCaptcha();
   fillOptions($("regionSelect"), CFG.REGIONS, "Select region");
   $("skillChecks").innerHTML = CFG.SERVICES.map(s =>
     `<label><input type="checkbox" name="skills" value="${esc(s)}"> ${esc(s)}</label>`).join("");
@@ -431,9 +466,11 @@ function setupAuth() {
     e.preventDefault();
     if (!isConfigured()) return showAuthMsg("Site is not connected to its database yet.", "err");
     const fd = Object.fromEntries(new FormData($("loginForm")));
+    if (captchaMissing("login")) return showAuthMsg("Please wait for the security check to finish, then try again.", "err");
     const btn = $("loginForm").querySelector("button[type=submit]");
     btn.disabled = true;
-    const { error } = await sb.auth.signInWithPassword({ email: fd.email.trim(), password: fd.password });
+    const { error } = await sb.auth.signInWithPassword({ email: fd.email.trim(), password: fd.password, options: captchaOpt("login") });
+    captchaDone("login");
     btn.disabled = false;
     if (error) return showAuthMsg(error.message, "err");
     location.hash = "#/dashboard";
@@ -443,7 +480,9 @@ function setupAuth() {
     e.preventDefault();
     const email = $("loginForm").email.value.trim();
     if (!email) return showAuthMsg('Type your email above first, then tap "Forgot password?".', "err");
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split("#")[0] + "#/dashboard" });
+    if (captchaMissing("login")) return showAuthMsg("Please wait for the security check to finish, then tap again.", "err");
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split("#")[0] + "#/dashboard", ...captchaOpt("login") });
+    captchaDone("login");
     showAuthMsg(error ? error.message : "Check your email for a password reset link.", error ? "err" : "ok");
   });
 
@@ -455,12 +494,14 @@ function setupAuth() {
     const skills = fd.getAll("skills");
     if (role === "welder" && !skills.length) return showAuthMsg("Please choose at least one skill.", "err");
 
+    if (captchaMissing("signup")) return showAuthMsg("Please wait for the security check to finish, then try again.", "err");
     const btn = $("signupForm").querySelector("button[type=submit]");
     btn.disabled = true;
     const { data, error } = await sb.auth.signUp({
       email: String(fd.get("email")).trim(),
       password: fd.get("password"),
       options: {
+        ...captchaOpt("signup"),
         data: {
           role,
           full_name: String(fd.get("full_name")).trim(),
@@ -473,6 +514,7 @@ function setupAuth() {
         }
       }
     });
+    captchaDone("signup");
     btn.disabled = false;
     if (error) return showAuthMsg(error.message, "err");
     if (data.session) location.hash = "#/dashboard";
