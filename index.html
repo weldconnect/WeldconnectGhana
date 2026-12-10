@@ -38,17 +38,29 @@
       <div class="hero-cta">
         <a href="#/signup/client" class="btn btn-primary">Post a job</a>
         <a href="#/signup/welder" class="btn btn-ghost">I'm a worker</a>
+        <a href="#/" data-scroll="welders" class="btn btn-ghost">Browse jobs &amp; workers</a>
       </div>
-      <form class="search" id="searchForm">
-        <select id="searchRegion" aria-label="Region"></select>
-        <input id="searchTown" type="search" maxlength="60" placeholder="Town or area" aria-label="Town or area">
-        <select id="searchService" aria-label="Service type"></select>
-        <button class="btn btn-primary" type="submit" id="searchBtn">Find workers</button>
-      </form>
-      <div class="quick" id="quickChips" aria-label="Popular trades"></div>
       <ul class="trust">
         <li>✓ Every worker verified</li><li>📍 All 16 regions</li><li>💬 GH₵5 to unlock a phone number</li>
       </ul>
+    </div>
+  </section>
+
+  <section id="welders" class="browse">
+    <div class="container">
+      <div class="tabs2" role="tablist">
+        <button type="button" class="on" data-tab="jobs" role="tab">Jobs</button>
+        <button type="button" data-tab="workers" role="tab">Workers</button>
+      </div>
+      <input id="dirText" class="bigsearch" type="search" maxlength="60" placeholder="Search Madina, gate, plumber…" aria-label="Search">
+      <div class="filters">
+        <select id="dirRegion" aria-label="Region"></select>
+        <select id="dirService" aria-label="Trade"></select>
+      </div>
+      <div class="quick light" id="quickChips" aria-label="Popular trades"></div>
+      <p class="muted small" id="browseNote"></p>
+      <div class="feed" id="jobFeed"><p class="muted">Loading jobs…</p></div>
+      <div class="grid grid-3" id="welderList" hidden><p class="muted">Loading workers…</p></div>
     </div>
   </section>
 
@@ -86,19 +98,7 @@
     </div>
   </section>
 
-  <section id="welders">
-    <div class="container">
-      <span class="eyebrow">Verified workers</span>
-      <h2>Find workers near you</h2>
-      <p class="lead">Search by region, town or trade. Every worker here is verified by WeldConnect. Create a free account and pay GH₵5 to unlock a worker's phone number, or post a job and let workers come to you.</p>
-      <div class="filters">
-        <select id="dirRegion" aria-label="Filter by region"></select>
-        <select id="dirService" aria-label="Filter by service"></select>
-        <input id="dirText" type="search" placeholder="Search by town, name or trade…" aria-label="Search workers">
-      </div>
-      <div class="grid grid-3" id="welderList"><p class="muted">Loading workers…</p></div>
-    </div>
-  </section>
+
 
   <section id="join" class="alt">
     <div class="container">
@@ -236,7 +236,7 @@
     <p>Clients post jobs with a description, location and budget. Verified workers send offers with their own price. A client may hire one worker. Please describe jobs honestly and give workers the information they need.</p>
 
     <h2>4. Payments</h2>
-    <p>WeldConnect charges a fee of GH₵10 each time: (a) GH₵10 when a client posts a job, (b) GH₵5 when a worker applies for a job, and (c) GH₵5 when a client or worker unlocks the other person's phone number for a job, and (d) GH₵5 when a client unlocks a worker's phone number from the worker list. Fees are paid through Paystack by Mobile Money or card, are for the service of connecting people, and are non-refundable once the action is completed. Payment for the work itself is agreed and made directly between client and worker. WeldConnect does not hold, collect or guarantee that payment. We advise written agreements and paying in stages.</p>
+    <p>WeldConnect charges a fee of GH₵10 each time: (a) GH₵10 when a client posts a job, (b) GH₵5 when a worker applies for a job, and (c) GH₵5 when a client or worker unlocks the other person's phone number for a job, (d) GH₵5 when a client unlocks a worker's phone number from the worker list, and (e) GH₵5 when a verified worker unlocks a client's WhatsApp number from the job list. Fees are paid through Paystack by Mobile Money or card, are for the service of connecting people, and are non-refundable once the action is completed. Payment for the work itself is agreed and made directly between client and worker. WeldConnect does not hold, collect or guarantee that payment. We advise written agreements and paying in stages.</p>
 
     <h2>5. Completing a job and problems</h2>
     <p>The client may mark a job as done once the work is finished. If there is a problem, contact WeldConnect on the number or email below and we will try to help, but we cannot force payment or workmanship. If you were charged a fee but your job, offer or unlock did not appear, contact us with your payment reference and we will fix it.</p>
@@ -272,6 +272,7 @@
     <ul>
       <li>Verified workers appear publicly with their name, area, skills, bio and photos. Their phone number is not shown publicly.</li>
       <li>A client and a worker see each other's phone number only after they pay the GH₵5 unlock fee (for a job, or from the worker list).</li>
+      <li>Open jobs are shown publicly on the home page with the title, description, town and budget. The client's name and phone number are not shown until a verified worker pays the unlock fee.</li>
       <li>WeldConnect's administrators can see account details so we can verify welders and help with problems.</li>
     </ul>
 
@@ -300,6 +301,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://js.paystack.co/v1/inline.js"></script>
-<script src="script.js?v=13"></script>
+<script src="script.js?v=14"></script>
 </body>
 </html>
