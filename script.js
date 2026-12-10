@@ -18,7 +18,7 @@ const CFG = {
     "Carpentry & furniture", "Masonry & bricklaying", "Building contractor", "Plumbing", "Electrical work",
     "Painting & finishing", "Tiling & flooring", "Roofing & ceiling", "Repairs & maintenance", "Other artisan work"
   ],
-  FEES: { post_job: 10, apply: 5, unlock: 5 }   // GH₵ — must match smart-worker function
+  FEES: { post_job: 10, apply: 5, unlock: 5, unlock_worker: 5 }   // GH₵ — must match smart-worker function
 };
 /* ------------------------------------------------------ */
 
@@ -160,6 +160,7 @@ async function route() {
     showView(name); window.scrollTo(0, 0);
   } else {
     showView("home");
+    refreshHomeUser().then(loadWelders);
     if (pendingScroll) {
       const id = pendingScroll; pendingScroll = null;
       setTimeout(() => { const el = $(id); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 60);
@@ -168,6 +169,40 @@ async function route() {
 }
 
 /* ===================== HOME ===================== */
+async function refreshHomeUser() {
+  if (!isConfigured()) return;
+  try {
+    me = await getUser();
+    profile = me ? await getMyProfile() : null;
+    workerUnlocked = new Set();
+    if (me && profile && profile.role === "client") {
+      const r = await sb.from("fee_payments").select("target_id").eq("user_id", me.id).eq("kind", "unlock_worker");
+      (r.data || []).forEach(x => workerUnlocked.add(x.target_id));
+    }
+    if (profile && profile.region && !homeRegionSet && !$("dirRegion").value) {
+      $("dirRegion").value = profile.region; homeRegionSet = true;
+    }
+  } catch (e) {}
+}
+
+function workerContactBtn(w) {
+  const fee = CFG.FEES.unlock_worker;
+  if (!me) return `<a class="btn btn-primary sm" href="#/signup/client">Contact · GH₵ ${fee}</a>`;
+  if (!profile || profile.role !== "client") return "";
+  return workerUnlocked.has(w.id)
+    ? `<button class="btn btn-ghost sm" data-wshow="${esc(w.id)}">Show phone number</button>`
+    : `<button class="btn btn-primary sm" data-wunlock="${esc(w.id)}">Contact · GH₵ ${fee}</button>`;
+}
+
+async function showWorkerContact(slot, id) {
+  const { data, error } = await sb.rpc("get_worker_contact", { p_target: id });
+  if (error) { toast(error.message, "err"); return; }
+  const c = data && data[0];
+  slot.innerHTML = c ? `<p><strong>${esc(c.full_name)}</strong><br>
+    <a href="tel:${esc(c.phone)}">📞 ${esc(c.phone)}</a> ·
+    <a href="${esc(waLink(c.phone, "Hello, I found you on WeldConnect."))}" target="_blank" rel="noopener">WhatsApp</a></p>` : "";
+}
+
 async function loadWelders() {
   const list = $("welderList");
   if (!isConfigured()) {
@@ -182,19 +217,27 @@ async function loadWelders() {
   const term = ($("dirText").value || "").trim().toLowerCase();
   const rows = term ? data.filter(w => [w.full_name, w.town, w.bio, (w.skills || []).join(" ")].join(" ").toLowerCase().includes(term)) : data;
   if (!rows.length) { list.innerHTML = '<p class="muted">No verified workers match this filter yet. New workers are joining soon.</p>'; return; }
-  list.innerHTML = rows.map(w => `
-    <article class="card welder">
-      <div class="who">${avatarHtml(w.avatar_url, w.full_name)}<div>
-        <h3>${esc(w.full_name)}</h3><span class="badge b-paid">✓ Verified</span></div></div>
-      <p class="muted">📍 ${esc(w.town ? w.town + ", " : "")}${esc(w.region || "")}${w.experience_years ? " · " + esc(w.experience_years) + " yrs experience" : ""}</p>
-      <p>${stars(w.avg_rating, w.review_count)}</p>
-      ${photoStrip(w.photos)}
-      <div class="chips">${(w.skills || []).map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div>
-      ${w.bio ? `<p>${esc(w.bio)}</p>` : ""}
-      <div class="actions"><a class="btn btn-ghost sm" href="#/signup/client">Post a job</a>
-        ${w.review_count ? `<button class="btn btn-ghost sm" data-reviews="${esc(w.id)}">See reviews</button>` : ""}</div>
-      <div class="revbox"></div>
-    </article>`).join("");
+  list.innerHTML = rows.map(w => {
+    const cover = (w.photos && w.photos.length)
+      ? `<img class="cover" src="${esc(w.photos[0])}" alt="Work by ${esc(w.full_name)}" loading="lazy" data-lightbox="${esc(w.photos[0])}">`
+      : `<div class="cover cover-ph" aria-hidden="true">🛠️</div>`;
+    return `
+    <article class="card welder wcard">
+      ${cover}
+      <div class="wbody">
+        <div class="who">${avatarHtml(w.avatar_url, w.full_name)}<div>
+          <h3>${esc(w.full_name)}</h3><span class="badge b-paid">✓ Verified</span></div></div>
+        <p class="muted">📍 ${esc(w.town ? w.town + ", " : "")}${esc(w.region || "")}${w.experience_years ? " · " + esc(w.experience_years) + " yrs" : ""}</p>
+        <p>${stars(w.avg_rating, w.review_count)}</p>
+        <div class="chips">${(w.skills || []).map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div>
+        ${w.bio ? `<p class="bio">${esc(w.bio)}</p>` : ""}
+        <div class="actions">${workerContactBtn(w)}
+          ${w.review_count ? `<button class="btn btn-ghost sm" data-reviews="${esc(w.id)}">Reviews</button>` : ""}</div>
+        <div class="cslot"></div>
+        <div class="revbox"></div>
+      </div>
+    </article>`;
+  }).join("");
 }
 
 function setupHome() {
@@ -213,7 +256,25 @@ function setupHome() {
   $("dirRegion").addEventListener("change", loadWelders);
   $("dirService").addEventListener("change", loadWelders);
   $("dirText").addEventListener("input", loadWelders);
+  const QUICK = ["Gates & fences", "Carpentry & furniture", "Masonry & bricklaying", "Plumbing", "Electrical work", "Painting & finishing", "Tiling & flooring", "Building contractor"];
+  $("quickChips").innerHTML = '<button type="button" class="qchip" data-q="">All</button>' + QUICK.map(q => `<button type="button" class="qchip" data-q="${esc(q)}">${esc(q)}</button>`).join("");
+  $("quickChips").addEventListener("click", e => {
+    const c = e.target.closest("[data-q]");
+    if (!c) return;
+    $("dirService").value = c.dataset.q;
+    loadWelders();
+    $("welders").scrollIntoView({ behavior: "smooth" });
+  });
   $("welderList").addEventListener("click", async e => {
+    const wu = e.target.closest("[data-wunlock]");
+    if (wu) {
+      if (!confirm("Pay GH₵ " + CFG.FEES.unlock_worker + " to unlock this worker's phone number?")) return;
+      const id = wu.dataset.wunlock, slot = wu.closest("article").querySelector(".cslot");
+      payFee("unlock_worker", { target_id: id }, async () => { await showWorkerContact(slot, id); await loadWelders(); });
+      return;
+    }
+    const ws = e.target.closest("[data-wshow]");
+    if (ws) { await showWorkerContact(ws.closest("article").querySelector(".cslot"), ws.dataset.wshow); return; }
     const b = e.target.closest("[data-reviews]");
     if (!b) return;
     const box = b.closest("article").querySelector(".revbox");
@@ -340,7 +401,7 @@ function setupAuth() {
 
 /* ===================== DASHBOARD (clients + welders) ===================== */
 const dashApp = $("dashApp");
-let me = null, profile = null, wp = null, myPhotos = [], unlocked = new Set(), reviewed = new Set(), notes = [];
+let me = null, profile = null, wp = null, myPhotos = [], unlocked = new Set(), reviewed = new Set(), notes = [], workerUnlocked = new Set(), homeRegionSet = false;
 const jobsById = new Map();
 
 const STATUS = {
@@ -549,7 +610,8 @@ const PAY_FUNCTION = "smart-worker";   // must match the function name in Supaba
 const DONE_MSG = {
   post_job: "Job posted! Verified workers can now send you offers.",
   apply: "Offer sent!",
-  unlock: "Phone number unlocked."
+  unlock: "Phone number unlocked.",
+  unlock_worker: "Phone number unlocked."
 };
 
 function payFee(kind, payload, onDone) {
@@ -597,6 +659,7 @@ async function finishFee(kind, reference, payload, onDone) {
   }
   try { localStorage.removeItem("wc_pending"); } catch (e) {}
   if (kind === "unlock") unlocked.add(payload.job_id + ":" + payload.target_id);
+  if (kind === "unlock_worker") workerUnlocked.add(payload.target_id);
   toast(DONE_MSG[kind] || "Done.");
   if (onDone) await onDone(r.data); else await renderDash();
 }
