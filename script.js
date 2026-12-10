@@ -18,7 +18,7 @@ const CFG = {
     "Carpentry & furniture", "Masonry & bricklaying", "Building contractor", "Plumbing", "Electrical work",
     "Painting & finishing", "Tiling & flooring", "Roofing & ceiling", "Repairs & maintenance", "Other artisan work"
   ],
-  TURNSTILE_SITE_KEY: "",   // Cloudflare Turnstile site key (public). Leave empty to switch the check off.
+  TURNSTILE_SITE_KEY: "0x4AAAAAAGpFy8Fs37j-hwdo",   // Cloudflare Turnstile site key (public). Leave empty to switch the check off.
   FEES: { post_job: 10, apply: 5, unlock: 5, unlock_worker: 5 }   // GH₵ — must match smart-worker function
 };
 /* ------------------------------------------------------ */
