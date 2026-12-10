@@ -160,7 +160,7 @@ async function route() {
     showView(name); window.scrollTo(0, 0);
   } else {
     showView("home");
-    refreshHomeUser().then(loadWelders);
+    refreshHomeUser().then(loadFeed);
     if (pendingScroll) {
       const id = pendingScroll; pendingScroll = null;
       setTimeout(() => { const el = $(id); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 60);
@@ -169,6 +169,72 @@ async function route() {
 }
 
 /* ===================== HOME ===================== */
+function setTab(t) {
+  homeTab = t;
+  document.querySelectorAll(".tabs2 button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $("jobFeed").hidden = t !== "jobs";
+  $("welderList").hidden = t !== "workers";
+  $("browseNote").textContent = t === "jobs"
+    ? "Open jobs from clients. Workers: pay GH₵" + CFG.FEES.apply + " to apply, or GH₵" + CFG.FEES.unlock + " to unlock the client's WhatsApp."
+    : "Verified workers. Clients: pay GH₵" + CFG.FEES.unlock_worker + " to unlock a worker's phone number.";
+}
+
+function loadFeed() { return homeTab === "jobs" ? loadJobs() : loadWelders(); }
+
+function timeAgo(iso) {
+  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 60) return Math.max(m, 1) + " min ago";
+  if (m < 1440) return Math.floor(m / 60) + " h ago";
+  return Math.floor(m / 1440) + " d ago";
+}
+
+function jobButtons(j) {
+  const unlockFee = CFG.FEES.unlock, applyFee = CFG.FEES.apply;
+  if (!me) {
+    return `<a class="btn btn-dark" href="#/signup/welder">Apply for this job · Pay GH₵ ${applyFee}</a>
+            <a class="btn btn-gold" href="#/signup/welder">Unlock WhatsApp · Pay GH₵ ${unlockFee}</a>`;
+  }
+  if (!profile || profile.role !== "welder") return "";
+  if (!homeVerified) return '<p class="muted small">Your account is waiting for verification. Once verified you can apply and unlock WhatsApp.</p>';
+  return `<a class="btn btn-dark" href="#/dashboard">Apply for this job · Pay GH₵ ${applyFee}</a>` +
+    (homeJobUnlocked.has(j.id)
+      ? `<button class="btn btn-gold" data-jshow="${esc(j.id)}">Show WhatsApp</button>`
+      : `<button class="btn btn-gold" data-junlock="${esc(j.id)}">Unlock WhatsApp · Pay GH₵ ${unlockFee}</button>`);
+}
+
+async function loadJobs() {
+  const list = $("jobFeed");
+  if (!isConfigured()) { list.innerHTML = '<p class="muted">Jobs will appear here once the site is connected to its database.</p>'; return; }
+  let q = sb.from("public_jobs").select("*").order("created_at", { ascending: false }).limit(80);
+  if ($("dirRegion").value) q = q.eq("region", $("dirRegion").value);
+  if ($("dirService").value) q = q.eq("service", $("dirService").value);
+  const { data, error } = await q;
+  if (error) { list.innerHTML = '<p class="muted">Could not load jobs right now. Please try again later.</p>'; return; }
+  const term = ($("dirText").value || "").trim().toLowerCase();
+  const rows = term ? data.filter(j => [j.title, j.description, j.town, j.service].join(" ").toLowerCase().includes(term)) : data;
+  if (!rows.length) { list.innerHTML = '<p class="muted">No open jobs match your search. Try another town or trade.</p>'; return; }
+  list.innerHTML = rows.map(j => `
+    <article class="card jcard">
+      <div class="tags"><span class="tag tag-service">${esc(j.service)}</span>
+        <span class="tag tag-count">${esc(j.applicants)} Applicant${j.applicants == 1 ? "" : "s"}</span></div>
+      <h3>${esc(j.title)}</h3>
+      <p class="meta">${esc(j.town)}, ${esc(j.region)} · Budget: ${money(j.budget)} · ${esc(timeAgo(j.created_at))}</p>
+      <p class="desc">${esc(j.description)}</p>
+      <div class="jbtns">${jobButtons(j)}</div>
+      <div class="cslot"></div>
+      <p class="secure">🔒 Secured · Verified payment required</p>
+    </article>`).join("");
+}
+
+async function showClientContact(slot, jobId) {
+  const { data, error } = await sb.rpc("get_client_contact", { p_job_id: jobId });
+  if (error) { toast(error.message, "err"); return; }
+  const c = data && data[0];
+  slot.innerHTML = c ? `<p><strong>${esc(c.full_name)}</strong><br>
+    <a href="tel:${esc(c.phone)}">📞 ${esc(c.phone)}</a> ·
+    <a href="${esc(waLink(c.phone, "Hello, I saw your job on WeldConnect."))}" target="_blank" rel="noopener">WhatsApp</a></p>` : "";
+}
+
 async function refreshHomeUser() {
   if (!isConfigured()) return;
   try {
@@ -179,6 +245,14 @@ async function refreshHomeUser() {
       const r = await sb.from("fee_payments").select("target_id").eq("user_id", me.id).eq("kind", "unlock_worker");
       (r.data || []).forEach(x => workerUnlocked.add(x.target_id));
     }
+    homeVerified = false; homeJobUnlocked = new Set();
+    if (me && profile && profile.role === "welder") {
+      const w = await sb.from("welder_profiles").select("verified").eq("id", me.id).maybeSingle();
+      homeVerified = !!(w.data && w.data.verified);
+      const u = await sb.from("fee_payments").select("job_id").eq("user_id", me.id).eq("kind", "unlock");
+      (u.data || []).forEach(x => homeJobUnlocked.add(x.job_id));
+    }
+    if (!homeTabSet) { homeTabSet = true; if (profile && profile.role === "client") setTab("workers"); }
     if (profile && profile.region && !homeRegionSet && !$("dirRegion").value) {
       $("dirRegion").value = profile.region; homeRegionSet = true;
     }
@@ -242,8 +316,6 @@ async function loadWelders() {
 
 function setupHome() {
   $("year").textContent = new Date().getFullYear();
-  fillOptions($("searchRegion"), CFG.REGIONS, "Any region");
-  fillOptions($("searchService"), CFG.SERVICES, "Any service");
   fillOptions($("dirRegion"), CFG.REGIONS, "All regions");
   fillOptions($("dirService"), CFG.SERVICES, "All services");
 
@@ -253,17 +325,33 @@ function setupHome() {
   $("emailLink").href = "mailto:" + CFG.CONTACT.email;
   $("emailLink").textContent = CFG.CONTACT.email;
 
-  $("dirRegion").addEventListener("change", loadWelders);
-  $("dirService").addEventListener("change", loadWelders);
-  $("dirText").addEventListener("input", loadWelders);
+  $("dirRegion").addEventListener("change", loadFeed);
+  $("dirService").addEventListener("change", () => { document.querySelectorAll("#quickChips .qchip").forEach(x => x.classList.toggle("on", x.dataset.q === $("dirService").value)); loadFeed(); });
+  $("dirText").addEventListener("input", loadFeed);
   const QUICK = ["Gates & fences", "Carpentry & furniture", "Masonry & bricklaying", "Plumbing", "Electrical work", "Painting & finishing", "Tiling & flooring", "Building contractor"];
-  $("quickChips").innerHTML = '<button type="button" class="qchip" data-q="">All</button>' + QUICK.map(q => `<button type="button" class="qchip" data-q="${esc(q)}">${esc(q)}</button>`).join("");
+  $("quickChips").innerHTML = '<button type="button" class="qchip on" data-q="">All</button>' + QUICK.map(q => `<button type="button" class="qchip" data-q="${esc(q)}">${esc(q)}</button>`).join("");
   $("quickChips").addEventListener("click", e => {
     const c = e.target.closest("[data-q]");
     if (!c) return;
     $("dirService").value = c.dataset.q;
-    loadWelders();
-    $("welders").scrollIntoView({ behavior: "smooth" });
+    document.querySelectorAll("#quickChips .qchip").forEach(x => x.classList.toggle("on", x === c));
+    loadFeed();
+  });
+  document.querySelector(".tabs2").addEventListener("click", e => {
+    const b = e.target.closest("[data-tab]");
+    if (!b) return;
+    setTab(b.dataset.tab); loadFeed();
+  });
+  $("jobFeed").addEventListener("click", async e => {
+    const u = e.target.closest("[data-junlock]");
+    if (u) {
+      if (!confirm("Pay GH₵ " + CFG.FEES.unlock + " to unlock this client's WhatsApp number?")) return;
+      const id = u.dataset.junlock, slot = u.closest("article").querySelector(".cslot");
+      payFee("unlock", { job_id: id, target_id: "client" }, async () => { homeJobUnlocked.add(id); await showClientContact(slot, id); });
+      return;
+    }
+    const sh = e.target.closest("[data-jshow]");
+    if (sh) await showClientContact(sh.closest("article").querySelector(".cslot"), sh.dataset.jshow);
   });
   $("welderList").addEventListener("click", async e => {
     const wu = e.target.closest("[data-wunlock]");
@@ -284,15 +372,8 @@ function setupHome() {
     box.innerHTML = data.map(r => `<div class="review"><span class="stars">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
       ${r.comment ? `<p>${esc(r.comment)}</p>` : ""}<p class="muted small">${esc(r.reviewer)} · ${new Date(r.created_at).toLocaleDateString("en-GB")}</p></div>`).join("");
   });
-  $("searchForm").addEventListener("submit", e => e.preventDefault());
-  $("searchBtn").addEventListener("click", () => {
-    $("dirText").value = $("searchTown").value.trim();
-    $("dirRegion").value = $("searchRegion").value;
-    $("dirService").value = $("searchService").value;
-    loadWelders();
-    $("welders").scrollIntoView({ behavior: "smooth" });
-  });
-  loadWelders();
+  setTab("jobs");
+  refreshHomeUser().then(loadFeed);
 
   const form = $("contactForm"), msg = $("formMsg");
   form.addEventListener("submit", async e => {
@@ -401,7 +482,7 @@ function setupAuth() {
 
 /* ===================== DASHBOARD (clients + welders) ===================== */
 const dashApp = $("dashApp");
-let me = null, profile = null, wp = null, myPhotos = [], unlocked = new Set(), reviewed = new Set(), notes = [], workerUnlocked = new Set(), homeRegionSet = false;
+let me = null, profile = null, wp = null, myPhotos = [], unlocked = new Set(), reviewed = new Set(), notes = [], workerUnlocked = new Set(), homeRegionSet = false, homeTabSet = false, homeVerified = false, homeJobUnlocked = new Set(), homeTab = "jobs";
 const jobsById = new Map();
 
 const STATUS = {
@@ -659,6 +740,7 @@ async function finishFee(kind, reference, payload, onDone) {
   }
   try { localStorage.removeItem("wc_pending"); } catch (e) {}
   if (kind === "unlock") unlocked.add(payload.job_id + ":" + payload.target_id);
+  if (kind === "unlock" && payload.target_id === "client") homeJobUnlocked.add(payload.job_id);
   if (kind === "unlock_worker") workerUnlocked.add(payload.target_id);
   toast(DONE_MSG[kind] || "Done.");
   if (onDone) await onDone(r.data); else await renderDash();
