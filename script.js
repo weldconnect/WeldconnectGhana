@@ -16,8 +16,13 @@ const CFG = {
   SERVICES: [
     "Gates & fences", "Structural steel", "Metal fabrication", "Pipe welding", "Custom / artistic work",
     "Carpentry & furniture", "Masonry & bricklaying", "Building contractor", "Plumbing", "Electrical work",
-    "Painting & finishing", "Tiling & flooring", "Roofing & ceiling", "Repairs & maintenance", "Other artisan work"
+    "Painting & finishing", "Tiling & flooring", "Roofing & ceiling", "Repairs & maintenance",
+    "Hairdressing & braiding", "Barbering", "Makeup & beauty", "Tailoring & fashion", "Shoe & leather work",
+    "Auto mechanic", "Phone & electronics repair", "AC & refrigeration", "Catering & baking",
+    "Cleaning services", "Photography & video", "Event & DJ services", "Driving & delivery",
+    "Other artisan work"
   ],
+
   TURNSTILE_SITE_KEY: "0x4AAAAAAGpFy8Fs37j-hwdo",   // Cloudflare Turnstile site key (public). Leave empty to switch the check off.
   FEES: { post_job: 10, apply: 5, unlock: 5, unlock_worker: 5 }   // GH₵ — must match smart-worker function
 };
@@ -329,7 +334,7 @@ function setupHome() {
   $("dirRegion").addEventListener("change", loadFeed);
   $("dirService").addEventListener("change", () => { document.querySelectorAll("#quickChips .qchip").forEach(x => x.classList.toggle("on", x.dataset.q === $("dirService").value)); loadFeed(); });
   $("dirText").addEventListener("input", loadFeed);
-  const QUICK = ["Gates & fences", "Carpentry & furniture", "Masonry & bricklaying", "Plumbing", "Electrical work", "Painting & finishing", "Tiling & flooring", "Building contractor"];
+  const QUICK = ["Gates & fences", "Carpentry & furniture", "Masonry & bricklaying", "Plumbing", "Electrical work", "Hairdressing & braiding", "Tailoring & fashion", "Barbering", "Auto mechanic", "Painting & finishing", "Tiling & flooring", "Catering & baking", "Building contractor"];
   $("quickChips").innerHTML = '<button type="button" class="qchip on" data-q="">All</button>' + QUICK.map(q => `<button type="button" class="qchip" data-q="${esc(q)}">${esc(q)}</button>`).join("");
   $("quickChips").addEventListener("click", e => {
     const c = e.target.closest("[data-q]");
